@@ -120,6 +120,21 @@ export async function proxy(request: NextRequest) {
   const isApi = pathname.startsWith("/api/");
   const cors = isApi ? corsHeaders(request.headers.get("origin") ?? "") : {};
 
+  // Skip check in local development
+  if (process.env.NODE_ENV === "development") {
+    return NextResponse.next();
+  }
+
+  // Vercel injects 'x-vercel-ip-country'; Cloudflare injects 'cf-ipcountry'
+  const country =
+    request.headers.get("x-vercel-ip-country") ||
+    request.headers.get("cf-ipcountry");
+
+  // Allow ONLY Cambodia (change to `country === 'KH'` to block Cambodia instead)
+  if (country !== "KH") {
+    return new NextResponse("Access restricted to Cambodia.", { status: 403 });
+  }
+
   // Every response (next, redirect, error) goes through here
   const finalize = async (response: NextResponse) => {
     for (const [k, v] of Object.entries(cors)) response.headers.set(k, v);
