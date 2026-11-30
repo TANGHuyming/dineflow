@@ -120,20 +120,15 @@ export async function proxy(request: NextRequest) {
   const isApi = pathname.startsWith("/api/");
   const cors = isApi ? corsHeaders(request.headers.get("origin") ?? "") : {};
 
-  // // Skip check in local development
-  // if (process.env.NODE_ENV === "development") {
-  //   return NextResponse.next();
-  // }
-  //
-  // // Vercel injects 'x-vercel-ip-country'; Cloudflare injects 'cf-ipcountry'
-  // const country =
-  //   request.headers.get("x-vercel-ip-country") ||
-  //   request.headers.get("cf-ipcountry");
-  //
-  // // Allow ONLY Cambodia (change to `country === 'KH'` to block Cambodia instead)
-  // if (country !== "KH") {
-  //   return new NextResponse("Access restricted to Cambodia.", { status: 403 });
-  // }
+  // Vercel injects 'x-vercel-ip-country'; Cloudflare injects 'cf-ipcountry'
+  const country =
+    request.headers.get("x-vercel-ip-country") ||
+    request.headers.get("cf-ipcountry");
+
+  // Allow ONLY Cambodia (change to `country === 'KH'` to block Cambodia instead)
+  if (process.env.NODE_ENV === "production" && country !== "KH") {
+    return new NextResponse("Access restricted to Cambodia.", { status: 403 });
+  }
 
   // Every response (next, redirect, error) goes through here
   const finalize = async (response: NextResponse) => {
@@ -163,12 +158,12 @@ export async function proxy(request: NextRequest) {
     return finalize(NextResponse.redirect(loginUrl));
   };
 
-  // 1. Preflight: no credentials, so it skips everything else
+  // Preflight: no credentials, so it skips everything else
   if (isApi && request.method === "OPTIONS") {
     return new NextResponse(null, { status: 204, headers: cors });
   }
 
-  // 2. CSRF on state-changing API requests
+  // CSRF on state-changing API requests
   if (
     isApi &&
     UNSAFE_METHODS.has(request.method) &&
@@ -181,7 +176,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // 3. JWT authentication and RBAC
+  // JWT authentication and RBAC
   const token = request.cookies.get("auth_token")?.value;
 
   const isPublicPath =

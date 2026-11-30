@@ -17,7 +17,7 @@ import {
   SidebarMenuButton,
 } from "@/components/ui/sidebar";
 
-import { navItems, navGroups } from "@/lib/navItems";
+import { navItems } from "@/lib/navItems";
 
 export default function SidebarComponent() {
   const pathname = usePathname();
@@ -31,18 +31,13 @@ export default function SidebarComponent() {
   const currentRole = user?.role || "guest";
 
   // Filter items based on user role
-  const filterNavItems = (groupItems: string[]) => {
-    return navItems.filter((item) => {
-      // If no roles are specified, item is public/available to all
-      if (!item.roles) return true;
+  const filteredNavItems = navItems.filter((item) => {
+    // If no roles are specified, item is public/available to all
+    if (!item.roles) return true;
 
-      // Otherwise, check if the user's role is included in the allowed list
-      return (
-        item.roles.includes(currentRole.toLowerCase()) &&
-        groupItems.includes(item.title)
-      );
-    });
-  };
+    // Otherwise, check if the user's role is included in the allowed list
+    return item.roles.includes(currentRole.toLowerCase());
+  });
 
   return (
     <Sidebar>
@@ -61,41 +56,32 @@ export default function SidebarComponent() {
 
       <SidebarContent>
         <SidebarGroup>
-          {navGroups.map((group) => {
-            return (
-              <>
-                <SidebarGroupLabel key={group.title}>
-                  {group.title}
-                </SidebarGroupLabel>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {filterNavItems(group.items).map((item) => (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          isActive={pathname === item.href}
-                          render={<Link href={item.href} />}
-                          className="flex items-center gap-2 min-h-14 text-md"
-                        >
-                          <item.icon />
-                          <span>{item.title}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </>
-            );
-          })}
+          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                onClick={() => logoutAndRedirect()}
-                className="flex items-center gap-2 min-h-14 text-md text-destructive hover:bg-destructive/10 hover:text-destructive"
-              >
-                <LogOut className="size-4" />
-                <span>Log out</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <SidebarMenu>
+              {filteredNavItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    isActive={pathname === item.href}
+                    render={<Link href={item.href} />}
+                    className="flex items-center gap-2 min-h-14 text-md"
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => logoutAndRedirect()}
+                  className="flex items-center gap-2 min-h-14 text-md text-destructive hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <LogOut className="size-4" />
+                  <span>Log out</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

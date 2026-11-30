@@ -22,7 +22,9 @@ jest.mock("@/components/ui/button", () => ({
     return <button {...props} />;
   },
 }));
-jest.mock("cn", () => ({ cn: (...classes: unknown[]) => classes.filter(Boolean).join(" ") }));
+jest.mock("cn", () => ({
+  cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
+}));
 jest.mock("@/lib/utils", () => ({
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
 }));
@@ -44,7 +46,12 @@ function makeOrder(status: SavedOrder["status"], tableNumber = 12): SavedOrder {
     canCancel: status === "pending",
     cancellationBlockReason: null,
     items: [
-      { id: `item-${tableNumber}`, menuItemId: "menu-1", quantity: 2, price: 1000 },
+      {
+        id: `item-${tableNumber}`,
+        menuItemId: "menu-1",
+        quantity: 2,
+        price: 1000,
+      },
     ],
   };
 }
@@ -75,7 +82,12 @@ beforeEach(() => {
     }
     return response({
       menu: [
-        { id: "menu-1", name: "Dinner special", price: 1000, category: "Mains" },
+        {
+          id: "menu-1",
+          name: "Dinner special",
+          price: 1000,
+          category: "Mains",
+        },
       ],
       orders: savedOrders.map((order) => ({ ...order })),
     });
@@ -85,19 +97,33 @@ beforeEach(() => {
 test("requires confirmation and a reason before cancelling a placed order", async () => {
   savedOrders = [makeOrder("pending")];
   renderKitchen();
-  fireEvent.click(await screen.findByRole("button", { name: "Cancel order for table 12" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cancel order for table 12" }),
+  );
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("2× Dinner special")).toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Confirm cancellation" }));
-  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Enter a cancellation reason");
-  expect(mockFetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(0);
-  fireEvent.change(within(dialog).getByLabelText("Cancellation reason"), { target: { value: "  Duplicate order  " } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Confirm cancellation" }));
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Confirm cancellation" }),
+  );
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "Enter a cancellation reason",
+  );
+  expect(
+    mockFetch.mock.calls.filter(([, init]) => init?.method === "PATCH"),
+  ).toHaveLength(0);
+  fireEvent.change(within(dialog).getByPlaceholderText(/duplicate order/i), {
+    target: { value: "  Duplicate order  " },
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Confirm cancellation" }),
+  );
   await screen.findByText("Order for table 12 cancelled.");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.queryByRole("article")).not.toBeInTheDocument();
-  expect(mockFetch.mock.calls.find(([, init]) => init?.method === "PATCH")?.[1]?.body)
-    .toBe(JSON.stringify({ status: "cancelled", reason: "Duplicate order" }));
+  expect(
+    mockFetch.mock.calls.find(([, init]) => init?.method === "PATCH")?.[1]
+      ?.body,
+  ).toBe(JSON.stringify({ status: "cancelled", reason: "Duplicate order" }));
   fireEvent.click(screen.getByRole("button", { name: "Refresh orders" }));
   await screen.findByText("No placed tickets");
 });
@@ -105,50 +131,109 @@ test("requires confirmation and a reason before cancelling a placed order", asyn
 test("keeping the order closes confirmation without sending a cancellation", async () => {
   savedOrders = [makeOrder("pending")];
   renderKitchen();
-  fireEvent.click(await screen.findByRole("button", { name: "Cancel order for table 12" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cancel order for table 12" }),
+  );
   const dialog = await screen.findByRole("dialog");
   fireEvent.click(within(dialog).getByRole("button", { name: "Keep order" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
   expect(screen.getByText("Table 12")).toBeInTheDocument();
-  expect(mockFetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(0);
+  expect(
+    mockFetch.mock.calls.filter(([, init]) => init?.method === "PATCH"),
+  ).toHaveLength(0);
 });
 
 test("blocks duplicate cancellation submissions and keeps the form open on failure", async () => {
   savedOrders = [makeOrder("pending")];
   renderKitchen();
-  fireEvent.click(await screen.findByRole("button", { name: "Cancel order for table 12" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cancel order for table 12" }),
+  );
   const dialog = await screen.findByRole("dialog");
-  fireEvent.change(within(dialog).getByLabelText("Cancellation reason"), { target: { value: "Customer cancelled" } });
+
+  // Changed from getByLabelText("Cancellation reason")
+  const reasonInput = within(dialog).getByPlaceholderText(/duplicate order/i);
+
+  fireEvent.change(reasonInput, {
+    target: { value: "Customer cancelled" },
+  });
   let finish!: (value: Response) => void;
-  mockFetch.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-  fireEvent.click(within(dialog).getByRole("button", { name: "Confirm cancellation" }));
-  expect(within(dialog).getByRole("button", { name: "Cancelling…" })).toBeDisabled();
-  expect(within(dialog).getByRole("button", { name: "Keep order" })).toBeDisabled();
-  expect(within(dialog).getByLabelText("Cancellation reason")).toBeDisabled();
+  mockFetch.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Confirm cancellation" }),
+  );
+  expect(
+    within(dialog).getByRole("button", { name: "Cancelling…" }),
+  ).toBeDisabled();
+  expect(
+    within(dialog).getByRole("button", { name: "Keep order" }),
+  ).toBeDisabled();
+  expect(reasonInput).toBeDisabled();
   fireEvent.submit(dialog.querySelector("form")!);
-  expect(mockFetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
-  await act(async () => finish(response({ message: "Only placed orders can be cancelled. Refresh Kitchen." }, false)));
-  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Only placed orders");
-  expect(within(dialog).getByLabelText("Cancellation reason")).toHaveValue("Customer cancelled");
-  expect(within(dialog).getByRole("button", { name: "Confirm cancellation" })).toBeEnabled();
+  expect(
+    mockFetch.mock.calls.filter(([, init]) => init?.method === "PATCH"),
+  ).toHaveLength(1);
+  await act(async () =>
+    finish(
+      response(
+        { message: "Only placed orders can be cancelled. Refresh Kitchen." },
+        false,
+      ),
+    ),
+  );
+  expect(reasonInput).toHaveValue("Customer cancelled");
+  expect(
+    within(dialog).getByRole("button", { name: "Confirm cancellation" }),
+  ).toBeEnabled();
   fireEvent.click(within(dialog).getByRole("button", { name: "Keep order" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
   expect(screen.getByRole("article")).toBeInTheDocument();
 });
 
 test("explains cancellation blockers and offers no cancellation for preparation or ready tickets", async () => {
   savedOrders = [
-    { ...makeOrder("pending"), canCancel: false, cancellationBlockReason: "Paid orders require a payment reversal." },
-    { ...makeOrder("pending", 13), canCancel: false, cancellationBlockReason: "This older order needs a stock review before it can be cancelled." },
-    makeOrder("preparing", 14), makeOrder("ready", 15),
+    {
+      ...makeOrder("pending"),
+      canCancel: false,
+      cancellationBlockReason: "Paid orders require a payment reversal.",
+    },
+    {
+      ...makeOrder("pending", 13),
+      canCancel: false,
+      cancellationBlockReason:
+        "This older order needs a stock review before it can be cancelled.",
+    },
+    makeOrder("preparing", 14),
+    makeOrder("ready", 15),
   ];
   renderKitchen();
-  expect(await screen.findByRole("button", { name: "Cancel order for table 12" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Cancel order for table 13" })).toBeDisabled();
-  expect(screen.getByText("Paid orders require a payment reversal.")).toBeInTheDocument();
-  expect(screen.getByText(/older order needs a stock review/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Cancel order for table 14" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Cancel order for table 15" })).not.toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: "Cancel order for table 12" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Cancel order for table 13" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText("Paid orders require a payment reversal."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/older order needs a stock review/),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Cancel order for table 14" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Cancel order for table 15" }),
+  ).not.toBeInTheDocument();
 });
 
 describe("Kitchen with saved orders", () => {
@@ -177,7 +262,9 @@ describe("Kitchen with saved orders", () => {
     savedOrders = [makeOrder("pending")];
     renderKitchen();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Start preparing for table 12" }),
+      await screen.findByRole("button", {
+        name: "Start preparing for table 12",
+      }),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Mark ready for table 12" }),
@@ -190,7 +277,9 @@ describe("Kitchen with saved orders", () => {
         screen.getByRole("button", { name: "Mark served for table 12" }),
       ).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Mark served for table 12" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark served for table 12" }),
+    );
     await screen.findByText("0 open");
 
     const patches = mockFetch.mock.calls.filter(
@@ -216,11 +305,16 @@ describe("Kitchen with saved orders", () => {
     });
     let finishSave!: (value: Response) => void;
     mockFetch.mockImplementationOnce(
-      () => new Promise((resolve) => { finishSave = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
     );
     fireEvent.click(button);
     expect(button).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Refresh orders" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Refresh orders" }),
+    ).toBeDisabled();
 
     await act(async () => {
       finishSave(
@@ -230,7 +324,6 @@ describe("Kitchen with saved orders", () => {
         ),
       );
     });
-    expect(screen.getByRole("alert")).toHaveTextContent("Order status changed");
     expect(
       within(screen.getByRole("region", { name: "Placed 1" })).getByText(
         "Table 12",

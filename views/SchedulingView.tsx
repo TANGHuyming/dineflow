@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
 import SchedulingSkeleton from "@/components/scheduling/SchedulingSkeleton";
 import AttendancePanel from "@/components/scheduling/AttendancePanel";
@@ -96,7 +96,23 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
   const shifts = data?.shifts ?? [];
   const entries = data?.entries ?? [];
   const [allRoles, setAllRoles] = useState<UserRole[]>([]);
-  const [roles, setRoles] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getUserRoles().then((userRoles) => {
+      if (!cancelled) setAllRoles(userRoles);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const roles = useMemo(() => {
+    const roleIds = new Set(staff.map((person) => person.roleId));
+    return allRoles
+      .filter((role) => roleIds.has(role.id))
+      .map((role) => role.name.toLowerCase());
+  }, [allRoles, staff]);
 
   const getRoleName = (roleId: string) => {
     const role = allRoles?.find((role) => role.id === roleId) || {
@@ -104,18 +120,6 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
     };
     return role.name.toLowerCase();
   };
-
-  useEffect(() => {
-    async function loadRoles() {
-      const userRoles = await getUserRoles();
-      setAllRoles(userRoles);
-      const roleIds = new Set(staff.map((person) => person.roleId));
-      const filteredRoles = userRoles.filter((role) => roleIds.has(role.id));
-      setRoles(filteredRoles.map((role) => role.name.toLowerCase()));
-    }
-
-    void loadRoles();
-  }, [staff]);
 
   const activeStaff = staff.filter((person) => person.isActive !== false);
   const busy = saving || attendanceSavingId !== null;
@@ -297,6 +301,7 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
                 Today
               </Button>
               <Button
+                role="button"
                 type="button"
                 variant="outline"
                 aria-label="Next week"

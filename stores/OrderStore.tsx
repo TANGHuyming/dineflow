@@ -132,6 +132,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       toast.error(
         `Failed to cancel order: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
+      throw error;
     }
   }, []);
 

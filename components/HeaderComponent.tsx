@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 
-import NotificationBellComponent, {
-  type Notification,
-} from "@/components/NotificationBellComponent";
+import { useAuth } from "@/stores/AuthStore";
 
-import { Bell, Moon, Sun } from "lucide-react";
+import NotificationBellComponent from "@/components/NotificationBellComponent";
+
+import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
@@ -40,10 +40,11 @@ export default function HeaderComponent({
   onMarkRead,
   onMarkAllRead,
 }: {
-  notifications?: Notification[];
+  notifications?: any[];
   onMarkRead?: (id: string) => void;
   onMarkAllRead?: () => void;
 }) {
+  const { user } = useAuth();
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const now = useNow();
@@ -112,11 +113,13 @@ export default function HeaderComponent({
           )}
         </Button>
 
-        <NotificationBellComponent
-          notifications={notifications}
-          onMarkRead={onMarkRead}
-          onMarkAllRead={onMarkAllRead}
-        />
+        {user && (
+          <NotificationBellComponent
+            notifications={notifications}
+            onMarkRead={onMarkRead}
+            onMarkAllRead={onMarkAllRead}
+          />
+        )}
       </div>
     </header>
   );
