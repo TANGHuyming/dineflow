@@ -15,6 +15,7 @@ import {
   deleteFloorTableApi,
   bulkUpdateFloorTablesApi,
 } from "@/lib/api/floors";
+import { toast } from "sonner";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                              */
@@ -100,11 +101,15 @@ export function FloorProvider({ children }: { children: ReactNode }) {
 
         // Replace the temporary item with the database-returned record (containing the real ID)
         setTables((prev) => prev.map((t) => (t.id === tempKeyId ? saved : t)));
+        toast.success(`Table ${saved.number} added successfully!`);
         return saved;
       } catch (error) {
-        console.error("Failed to add table:", error);
-        loadData();
-        throw error;
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to add table. Please try again.",
+        );
+        loadData(); // Revert on failure
       }
     },
     [tables, loadData],
@@ -135,10 +140,15 @@ export function FloorProvider({ children }: { children: ReactNode }) {
         const targetTable = tables.find((t) => t.id === id);
         if (targetTable) {
           await updateFloorTableApi({ ...targetTable, ...patch });
+          toast.success(`Table ${targetTable.number} updated successfully!`);
         }
       } catch (error) {
-        console.error("Failed to update table:", error);
-        loadData();
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to update table. Please try again.",
+        );
+        loadData(); // Revert on failure
       }
     },
     [tables, updateTableLocal, loadData],
@@ -147,8 +157,13 @@ export function FloorProvider({ children }: { children: ReactNode }) {
   const saveAllTables = useCallback(async () => {
     try {
       await bulkUpdateFloorTablesApi(tables);
+      toast.success("All tables saved successfully!");
     } catch (error) {
-      console.error("Failed to batch save tables:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to save tables. Please try again.",
+      );
       loadData(); // Revert on failure
     }
   }, [tables, loadData]);
@@ -168,8 +183,15 @@ export function FloorProvider({ children }: { children: ReactNode }) {
 
       try {
         await updateFloorTableApi({ id, ...targetTable, status, guests });
+        toast.success(
+          `Table ${targetTable.number} status updated to ${STATUS_LABEL[status]}!`,
+        );
       } catch (error) {
-        console.error("Failed to update table status:", error);
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to update table status. Please try again.",
+        );
         loadData();
       }
     },
@@ -183,8 +205,13 @@ export function FloorProvider({ children }: { children: ReactNode }) {
 
       try {
         await deleteFloorTableApi(id);
+        toast.success("Table deleted successfully!");
       } catch (error) {
-        console.error("Failed to delete table:", error);
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to delete table. Please try again.",
+        );
         loadData();
       }
     },

@@ -19,6 +19,7 @@ import {
 } from "@/lib/api/reservations";
 import { createNotificationApi } from "@/lib/api/notifications";
 import { formatDate, formatTime } from "@/lib/utils";
+import { toast } from "sonner";
 
 /* ------------------------------------------------------------------ */
 /* Types & Helpers                                                     */
@@ -61,7 +62,7 @@ const isActive = (r: Reservation) =>
 type ReservationContextValue = {
   reservations: Reservation[];
   loading: boolean;
-  addReservation: (input: ReservationInput) => Promise<Reservation>;
+  addReservation: (input: ReservationInput) => Promise<Reservation | void>;
   updateReservation: (id: string, input: ReservationInput) => Promise<void>;
   assignTable: (id: string, tableId: string | null) => Promise<void>;
   seatReservation: (id: string) => Promise<void>;
@@ -148,11 +149,13 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
         type: "reservation_update",
       });
 
+      toast.success(`Reservation for ${input.name} added successfully.`);
       return saved;
     } catch (error) {
-      console.error("Failed to add reservation:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Failed to add reservation.",
+      );
       loadData();
-      throw error;
     }
   };
 
@@ -192,8 +195,14 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
         )} at ${formatTime(input.time)} has been updated.`,
         type: "reservation_update",
       });
+
+      toast.success(`Reservation for ${input.name} updated successfully.`);
     } catch (error) {
-      console.error("Failed to update reservation:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to update reservation.",
+      );
       loadData();
     }
   };
@@ -220,8 +229,16 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
         const table = tables.find((t) => t.id === tableId);
         if (table?.status === "free") setStatus(tableId, "reserved");
       }
+
+      toast.success(
+        `Table assignment for ${current.name} updated successfully.`,
+      );
     } catch (error) {
-      console.error("Failed to assign table:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to assign table to reservation.",
+      );
       loadData();
     }
   };
@@ -238,8 +255,21 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
       await updateReservationApi({ id, status: "seated" });
       setStatus(current.tableId, "occupied");
       updateTable(current.tableId, { guests: current.party });
+
+      // notify users when reservation is seated
+      await createNotificationApi({
+        title: "Reservation Seated",
+        message: `Reservation for ${current.name} on ${formatDate(
+          current.date,
+        )} at ${formatTime(current.time)} has been seated.`,
+        type: "reservation_update",
+      });
+
+      toast.success(`Reservation for ${current.name} is now seated.`);
     } catch (error) {
-      console.error("Failed to seat reservation:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Failed to seat reservation.",
+      );
       loadData();
     }
   };
@@ -255,8 +285,23 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
     try {
       await updateReservationApi({ id, status: "completed" });
       if (current.tableId) setStatus(current.tableId, "cleaning");
+
+      // notify users when reservation is completed
+      await createNotificationApi({
+        title: "Reservation Completed",
+        message: `Reservation for ${current.name} on ${formatDate(
+          current.date,
+        )} at ${formatTime(current.time)} has been completed.`,
+        type: "reservation_update",
+      });
+
+      toast.success(`Reservation for ${current.name} is now completed.`);
     } catch (error) {
-      console.error("Failed to complete reservation:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to complete reservation.",
+      );
       loadData();
     }
   };
@@ -287,8 +332,14 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
         }.`,
         type: "reservation_cancelled",
       });
+
+      toast.success(`Reservation for ${current.name} has been ${reason}.`);
     } catch (error) {
-      console.error("Failed to cancel reservation:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to cancel reservation.",
+      );
       loadData();
     }
   };

@@ -13,11 +13,11 @@ import {
   updateOrderStatusApi,
   cancelOrderApi,
 } from "@/lib/api/orders";
-import { createNotificationApi } from "@/lib/api/notifications";
 import type { MenuItem } from "@/types/Menu";
 import type { Tickets } from "@/types/Tickets";
 import type { KitchenTicket } from "@/types/KitchenTicket";
 import type { OrderStatus, SavedOrder } from "@/types/Order";
+import { toast } from "sonner";
 
 type OrderContextValue = {
   menu: Record<string, MenuItem[]>;
@@ -98,46 +98,69 @@ export function OrderProvider({ children }: { children: ReactNode }) {
 
   const updateKitchenStatus = useCallback(
     async (id: string, status: OrderStatus) => {
-      const updated = await updateOrderStatusApi(id, status);
-      setOrders((current) =>
-        current.map((order) =>
-          order.id === updated.id
-            ? { ...order, status: updated.status }
-            : order,
-        ),
-      );
+      try {
+        const updated = await updateOrderStatusApi(id, status);
+        setOrders((current) =>
+          current.map((order) =>
+            order.id === updated.id
+              ? { ...order, status: updated.status }
+              : order,
+          ),
+        );
+        toast.success(`Order ${id} status updated to ${status}`);
+      } catch (error) {
+        toast.error(
+          `Failed to update order status: ${error instanceof Error ? error.message : "Unknown error"}`,
+        );
+      }
     },
     [],
   );
 
   const cancelKitchenOrder = useCallback(async (id: string, reason: string) => {
-    const updated = await cancelOrderApi(id, reason);
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === updated.id
-          ? { ...order, status: updated.status, canCancel: false }
-          : order,
-      ),
-    );
+    try {
+      const updated = await cancelOrderApi(id, reason);
+      setOrders((current) =>
+        current.map((order) =>
+          order.id === updated.id
+            ? { ...order, status: updated.status, canCancel: false }
+            : order,
+        ),
+      );
+      toast.success(`Order ${id} has been canceled`);
+    } catch (error) {
+      toast.error(
+        `Failed to cancel order: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
+    }
   }, []);
 
   const sendOrderToKitchen = useCallback(
     async (tableNumber: number) => {
-      const tableTicket = tickets[tableNumber];
-      if (!tableTicket || Object.keys(tableTicket).length === 0) return;
+      try {
+        const tableTicket = tickets[tableNumber];
+        if (!tableTicket || Object.keys(tableTicket).length === 0) return;
 
-      const items = Object.entries(tableTicket).map(
-        ([menuItemId, quantity]) => ({
-          menuItemId,
-          quantity,
-          price: itemsById[menuItemId]?.price ?? 0,
-        }),
-      );
+        const items = Object.entries(tableTicket).map(
+          ([menuItemId, quantity]) => ({
+            menuItemId,
+            quantity,
+            price: itemsById[menuItemId]?.price ?? 0,
+          }),
+        );
 
-      await apiCreateOrder({ tableNumber, items });
+        await apiCreateOrder({ tableNumber, items });
 
-      setTickets((prev) => ({ ...prev, [tableNumber]: {} }));
-      await loadData(); // Refresh orders after sending to kitchen
+        setTickets((prev) => ({ ...prev, [tableNumber]: {} }));
+        await loadData(); // Refresh orders after sending to kitchen
+        toast.success(
+          `Order for table ${tableNumber} sent to kitchen successfully`,
+        );
+      } catch (error) {
+        toast.error(
+          `Failed to send order to kitchen: ${error instanceof Error ? error.message : "Unknown error"}`,
+        );
+      }
     },
     [tickets, itemsById, loadData],
   );

@@ -208,7 +208,10 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
   }
 
   return (
-    <section className="min-w-0 space-y-5" aria-labelledby="scheduling-heading">
+    <section
+      className="min-w-0 space-y-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] min-h-screen"
+      aria-labelledby="scheduling-heading"
+    >
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 id="scheduling-heading" className="text-2xl font-semibold">

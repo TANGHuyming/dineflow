@@ -139,7 +139,10 @@ export default function AnalyticsView({ initialNow }: { initialNow: string }) {
     return <AnalyticsSkeleton />;
   }
   return (
-    <section className="space-y-6" aria-labelledby="analytics-heading">
+    <section
+      className="space-y-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] min-h-screen"
+      aria-labelledby="analytics-heading"
+    >
       <header className="space-y-1">
         <h1 id="analytics-heading" className="text-2xl font-semibold">
           Analytics

@@ -218,7 +218,7 @@ export async function POST(request: Request) {
           .where(eq(inventoryItems.id, id))
           .limit(1)
           .for("update");
-        if (!before || !Number.isFinite(before.onHand) || before.onHand < 0) {
+        if (!before || !Number.isFinite(before.onHand) || before.onHand <= 0) {
           throw new InvalidOrderError(
             "An ingredient's stock level needs review.",
           );

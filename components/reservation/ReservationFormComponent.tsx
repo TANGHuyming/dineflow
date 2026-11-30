@@ -12,10 +12,12 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter, DialogClose } from "@/components/ui/dialog";
 
 export default function ReservationFormComponent({
+  errors,
   reservation,
   defaultDate,
   onSubmit,
 }: {
+  errors: FormErrors;
   reservation: Reservation | null;
   defaultDate: string;
   onSubmit: (input: ReservationInput) => void;
@@ -25,27 +27,15 @@ export default function ReservationFormComponent({
     phone: reservation?.phone ?? "",
     party: String(reservation?.party ?? 2),
     date: reservation?.date ?? defaultDate,
-    time: reservation?.time ?? "19:00",
+    time: reservation?.time.slice(0, 5) ?? "19:00",
     notes: reservation?.notes ?? "",
   }));
-  const [errors, setErrors] = useState<FormErrors>({});
-
   const set = (key: keyof FormState, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
   function handleSubmit(e: any) {
     e.preventDefault();
     const party = Number(form.party);
-
-    const next: FormErrors = {};
-    if (!form.name.trim()) next.name = "Enter the guest's name.";
-    if (!Number.isInteger(party) || party < 1 || party > 20)
-      next.party = "Enter a party of 1 to 20.";
-    if (!form.date) next.date = "Choose a date.";
-    if (!form.time) next.time = "Choose a time.";
-
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
 
     onSubmit({
       name: form.name.trim(),

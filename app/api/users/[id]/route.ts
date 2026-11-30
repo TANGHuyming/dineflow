@@ -73,6 +73,7 @@ export async function PATCH(
     if (body.name !== undefined) updateData.name = body.name.trim();
     if (body.email !== undefined)
       updateData.email = body.email.trim().toLowerCase();
+    if (body.phone !== undefined) updateData.phone = body.phone.trim();
     if (body.roleId !== undefined) updateData.roleId = body.roleId;
     if (body.isActive !== undefined) updateData.isActive = body.isActive;
     if (body.lastLoginAt !== undefined) {

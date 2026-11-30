@@ -17,7 +17,7 @@ import {
   SidebarMenuButton,
 } from "@/components/ui/sidebar";
 
-import { navItems } from "@/lib/navItems";
+import { navItems, navGroups } from "@/lib/navItems";
 
 export default function SidebarComponent() {
   const pathname = usePathname();
@@ -31,13 +31,18 @@ export default function SidebarComponent() {
   const currentRole = user?.role || "guest";
 
   // Filter items based on user role
-  const filteredNavItems = navItems.filter((item) => {
-    // If no roles are specified, item is public/available to all
-    if (!item.roles) return true;
+  const filterNavItems = (groupItems: string[]) => {
+    return navItems.filter((item) => {
+      // If no roles are specified, item is public/available to all
+      if (!item.roles) return true;
 
-    // Otherwise, check if the user's role is included in the allowed list
-    return item.roles.includes(currentRole.toLowerCase());
-  });
+      // Otherwise, check if the user's role is included in the allowed list
+      return (
+        item.roles.includes(currentRole.toLowerCase()) &&
+        groupItems.includes(item.title)
+      );
+    });
+  };
 
   return (
     <Sidebar>
@@ -45,7 +50,7 @@ export default function SidebarComponent() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/" />}>
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-sm font-semibold text-black">
+              <div className="border-2 border-dotted flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-md font-semibold text-black">
                 DF
               </div>
               <span className="truncate font-semibold">DineFlow</span>
@@ -56,32 +61,41 @@ export default function SidebarComponent() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          {navGroups.map((group) => {
+            return (
+              <>
+                <SidebarGroupLabel key={group.title}>
+                  {group.title}
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {filterNavItems(group.items).map((item) => (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          isActive={pathname === item.href}
+                          render={<Link href={item.href} />}
+                          className="flex items-center gap-2 min-h-14 text-md"
+                        >
+                          <item.icon />
+                          <span>{item.title}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </>
+            );
+          })}
           <SidebarGroupContent>
-            <SidebarMenu>
-              {filteredNavItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    isActive={pathname === item.href}
-                    render={<Link href={item.href} />}
-                    className="flex items-center gap-2 min-h-14 text-md"
-                  >
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={() => logoutAndRedirect()}
-                  className="flex items-center gap-2 min-h-14 text-md text-destructive hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <LogOut className="size-4" />
-                  <span>Log out</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => logoutAndRedirect()}
+                className="flex items-center gap-2 min-h-14 text-md text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LogOut className="size-4" />
+                <span>Log out</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

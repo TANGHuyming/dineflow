@@ -13,6 +13,21 @@ import {
   Users,
 } from "lucide-react";
 
+export const navGroups = [
+  {
+    title: "Main",
+    items: ["Home", "Order entry", "Kitchen display", "Floor plan"],
+  },
+  {
+    title: "Management",
+    items: ["Reservations", "Billing", "Inventory", "Scheduling"],
+  },
+  {
+    title: "Analytics",
+    items: ["Analytics", "Users"],
+  },
+];
+
 export const navItems: NavItem[] = [
   {
     title: "Home",

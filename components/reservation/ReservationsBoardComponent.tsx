@@ -5,10 +5,12 @@ import { useReservations, addDays } from "@/stores/ReservationStore";
 import { formatDate } from "@/lib/utils";
 import {
   Reservation,
+  FormErrors,
   ReservationInput,
   ReservationStatus,
   Group,
 } from "@/types/Reservation";
+import { createReservationSchema } from "@/lib/validation/reservation";
 
 import {
   CalendarDays,
@@ -39,6 +41,7 @@ export default function ReservationsBoardComponent({
   const { reservations, addReservation, updateReservation, cancelReservation } =
     useReservations();
 
+  const [reservationErrors, setReservationErrors] = useState<FormErrors>({});
   const [date, setDate] = useState(today);
   const [tab, setTab] = useState<Group>("upcoming");
   const [view, setView] = useState<"list" | "calendar">("list");
@@ -99,8 +102,22 @@ export default function ReservationsBoardComponent({
   };
 
   function handleSave(input: ReservationInput) {
-    if (editing) updateReservation(editing.id, input);
-    else addReservation(input);
+    const result = createReservationSchema(today).safeParse(input);
+
+    if (!result.success) {
+      const next: FormErrors = {};
+      for (const issue of result.error.issues) {
+        const key = issue.path[0] as keyof FormErrors;
+        next[key] ??= issue.message;
+      }
+      setReservationErrors(next);
+      return;
+    }
+
+    setReservationErrors({});
+
+    if (editing) updateReservation(editing.id, result.data);
+    else addReservation(result.data);
     // Jump to the day that was just saved so the booking is visible.
     selectDate(input.date);
     setTab("upcoming");
@@ -135,7 +152,7 @@ export default function ReservationsBoardComponent({
         : formatDate(date);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 min-h-screen bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]">
       {/* Tabs + actions */}
       <div className="flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3">
         <Tabs
@@ -347,6 +364,7 @@ export default function ReservationsBoardComponent({
           </DialogHeader>
           <ReservationFormComponent
             key={formKey}
+            errors={reservationErrors}
             reservation={editing}
             defaultDate={date}
             onSubmit={handleSave}

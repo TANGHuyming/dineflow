@@ -99,7 +99,7 @@ export default function OrderView() {
     <Tabs
       value={activeCategory}
       onValueChange={(v) => setCategory(String(v))}
-      className="space-y-6"
+      className="min-h-screen space-y-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]"
     >
       {/* Top bar: category tabs + cart trigger */}
       <div className="flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3">
