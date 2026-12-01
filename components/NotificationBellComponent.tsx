@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { Bell, Package, CalendarClock, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,7 +9,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/stores/AuthStore";
-import { useNotifications } from "@/hooks/useNotification";
+import { useNotifications } from "@/hooks/useNotifications";
 import type { NotificationType } from "@/types/Notification";
 
 const TYPE_META: Record<
@@ -58,17 +59,18 @@ function timeAgo(iso: string) {
 }
 
 export default function NotificationBell() {
+  const router = useRouter();
   const { user } = useAuth();
-  const {
-    notifications,
-    unreadCount,
-    markRead,
-    markAllRead,
-    loadMoreNotifications,
-  } = useNotifications({
-    intervalMs: 5000,
-    enabled: !!user && user.role !== "guest",
-  });
+  const { notifications, unreadCount, markRead, markAllRead } =
+    useNotifications({
+      intervalMs: 5000,
+      enabled: !!user && user.role !== "guest",
+    });
+
+  const seeMoreNotifications = () => {
+    // Navigate to the notifications page
+    router.push("/notifications");
+  };
 
   return (
     <Popover>
@@ -150,8 +152,8 @@ export default function NotificationBell() {
         </div>
 
         <div className="border-t px-4 py-3 text-center">
-          <Button size="sm" onClick={loadMoreNotifications}>
-            Load more
+          <Button size="sm" onClick={seeMoreNotifications}>
+            See more
           </Button>
         </div>
       </PopoverContent>

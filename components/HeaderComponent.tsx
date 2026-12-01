@@ -48,6 +48,7 @@ export default function HeaderComponent({
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const now = useNow();
+  const [mounted, setMounted] = useState(false);
 
   const segments = pathname.split("/").filter(Boolean);
   const crumbs = [
@@ -60,6 +61,10 @@ export default function HeaderComponent({
       };
     }),
   ];
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   return (
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center border-b bg-background/60 px-4 backdrop-blur-md gap-4">
@@ -106,8 +111,8 @@ export default function HeaderComponent({
           aria-label="Toggle theme"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
         >
-          {resolvedTheme === "dark" ? (
-            <Sun className="size-4" />
+          {mounted && resolvedTheme === "dark" ? (
+            <Sun className="size-4 " />
           ) : (
             <Moon className="size-4 " />
           )}

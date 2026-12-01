@@ -140,7 +140,7 @@ export default function InventoryView() {
     void loadData();
   }, [loadData]);
 
-  const debounce = useRef("");
+  const debounce = useRef<NodeJS.Timeout | null>(null);
   // Debounced backend fetching per tab
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current);
@@ -153,7 +153,7 @@ export default function InventoryView() {
         supplierIds: supplierFilter,
       });
     }, 300);
-    return () => clearTimeout(debounce.current);
+    return () => clearTimeout(debounce.current ?? "");
   }, [itemsPage, itemsQuery, statusFilter, supplierFilter, loadItemsPage]);
 
   useEffect(() => {

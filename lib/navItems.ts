@@ -11,6 +11,7 @@ import {
   User,
   BarChart3,
   Users,
+  Bell,
 } from "lucide-react";
 
 export const navItems: NavItem[] = [
@@ -87,5 +88,12 @@ export const navItems: NavItem[] = [
     desc: "Manage user accounts, roles, permissions, and staff access.",
     icon: Users,
     roles: ["owner"], // Strictly Owner only
+  },
+  {
+    title: "Notifications",
+    href: "/notifications",
+    desc: "View and manage system notifications, alerts, and updates.",
+    icon: Bell,
+    roles: ["owner", "staff", "manager"], // Strictly Owner only
   },
 ];

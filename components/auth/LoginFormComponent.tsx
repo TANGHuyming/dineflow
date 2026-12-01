@@ -71,6 +71,7 @@ export default function LoginFormComponent() {
             placeholder="you@restaurant.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={!!errors.email}
           />
         </FieldComponent>
 
@@ -80,6 +81,7 @@ export default function LoginFormComponent() {
             value={password}
             placeholder="Enter your password"
             onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={!!errors.password}
           />
         </FieldComponent>
 

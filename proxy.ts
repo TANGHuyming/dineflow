@@ -209,7 +209,7 @@ export async function proxy(request: NextRequest) {
 
   try {
     const { payload } = await jwtVerify(token, secretKey);
-    const userRole = payload.role;
+    const userRole = payload.role as string;
 
     if (isGuestAllowedPath) return finalize(NextResponse.next());
 
