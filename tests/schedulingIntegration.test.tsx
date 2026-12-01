@@ -55,19 +55,34 @@ jest.mock("@/components/ui/textarea", () => ({
 jest.mock("@/components/ui/label", () => ({
   Label: (props: ComponentProps<"label">) => <label {...props} />,
 }));
+jest.mock("@/lib/api/users", () => ({
+  getUserRoles: jest.fn(async () => [
+    { id: "1", name: "Owner" },
+    { id: "2", name: "Manager" },
+    { id: "3", name: "Staff" },
+  ]),
+}));
 
 const initialNow = "2026-10-22T05:00:00.000Z";
 const demoStaffNames = ["Ana", "Priya", "DeShawn", "Sokha", "Dara"];
 const empty: ScheduleData = {
-  currentUserId: "worker-1", canManageSchedule: true,
-  staff: [], shifts: [], entries: [],
+  currentUserId: "worker-1",
+  canManageSchedule: true,
+  staff: [],
+  shifts: [],
+  entries: [],
 };
 const schedule: ScheduleData = {
   currentUserId: "worker-1",
   canManageSchedule: true,
   staff: [
-    { id: "worker-1", name: "Database worker", role: "manager", isActive: true },
-    { id: "owner-1", name: "Database owner", role: "owner", isActive: false },
+    {
+      id: "worker-1",
+      name: "Database worker",
+      roleId: "2",
+      isActive: true,
+    },
+    { id: "owner-1", name: "Database owner", roleId: "1", isActive: false },
   ],
   shifts: [
     {
@@ -125,7 +140,9 @@ test("loads real staff, overnight shifts, and attendance", async () => {
   );
   render(<SchedulingView initialNow={initialNow} />);
 
-  expect(screen.getByText("Loading schedule…")).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "Loading schedule" }),
+  ).toHaveAttribute("aria-busy", "true");
   for (const name of demoStaffNames) {
     expect(screen.queryByText(name)).not.toBeInTheDocument();
   }
@@ -139,7 +156,9 @@ test("loads real staff, overnight shifts, and attendance", async () => {
   expect(screen.getByText(/Continues/)).toBeInTheDocument();
   expect(screen.getByText("1 clocked in")).toBeInTheDocument();
   expect(screen.getByText("Today’s records (2)")).toBeInTheDocument();
-  expect(screen.getByLabelText("Role color legend")).toHaveTextContent("Manager");
+  expect(screen.getByLabelText("Role color legend")).toHaveTextContent(
+    "Manager",
+  );
   expect(screen.getByLabelText("Role color legend")).toHaveTextContent("Owner");
   expect(mockFetch.mock.calls[0][0]).toBe(
     "/api/scheduling?weekStart=2026-10-19",
@@ -169,39 +188,55 @@ test("saves clock-in once and loads the database entry after saving and refreshi
   let finish!: (value: Response) => void;
   mockFetch.mockImplementation(async (_url, options) =>
     options?.method === "POST"
-      ? new Promise((resolve) => { finish = resolve; })
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
       : response(persisted),
   );
   render(<SchedulingView initialNow={initialNow} />);
-  const button = await screen.findByRole("button", { name: "Clock in Database worker" });
+  const button = await screen.findByRole("button", {
+    name: "Clock in Database worker",
+  });
   fireEvent.click(button);
   expect(button).toBeDisabled();
   expect(button).toHaveTextContent("Clocking in…");
-  expect(screen.getByRole("button", { name: "Refresh schedule" })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Refresh schedule" }),
+  ).toBeDisabled();
   fireEvent.click(button);
-  const posts = mockFetch.mock.calls.filter(([, options]) => options?.method === "POST");
+  const posts = mockFetch.mock.calls.filter(
+    ([, options]) => options?.method === "POST",
+  );
   expect(posts).toHaveLength(1);
   expect(posts[0][0]).toBe("/api/scheduling/attendance");
   expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ action: "clock-in" });
 
   persisted = { ...persisted, entries: [entry] };
   await act(async () => finish(response({ entry }, 201)));
-  expect(await screen.findByRole("button", { name: "Clock out Database worker" })).toBeEnabled();
+  expect(
+    await screen.findByRole("button", { name: "Clock out Database worker" }),
+  ).toBeEnabled();
   expect(screen.getByText("1 clocked in")).toBeInTheDocument();
   expect(screen.getByText("In since 12:01 PM")).toBeInTheDocument();
   expect(screen.getByText("Database worker clocked in.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Refresh schedule" }));
-  expect(await screen.findByRole("button", { name: "Clock out Database worker" })).toBeEnabled();
+  expect(
+    await screen.findByRole("button", { name: "Clock out Database worker" }),
+  ).toBeEnabled();
   expect(screen.getByText("Today’s records (1)")).toBeInTheDocument();
 });
 
 test("clocks out the displayed overnight entry and keeps the saved history", async () => {
-  const entry = { ...schedule.entries[0], clockedOutAt: "2026-10-22T05:01:00.000Z" };
+  const entry = {
+    ...schedule.entries[0],
+    clockedOutAt: "2026-10-22T05:01:00.000Z",
+  };
   let persisted = schedule;
   mockFetch.mockImplementation(async (_url, options) => {
     if (options?.method === "POST") {
       expect(JSON.parse(String(options.body))).toEqual({
-        action: "clock-out", entryId: "entry-1",
+        action: "clock-out",
+        entryId: "entry-1",
       });
       persisted = { ...schedule, entries: [entry, schedule.entries[1]] };
       return response({ entry });
@@ -209,8 +244,12 @@ test("clocks out the displayed overnight entry and keeps the saved history", asy
     return response(persisted);
   });
   render(<SchedulingView initialNow={initialNow} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Clock out Database worker" }));
-  expect(await screen.findByRole("button", { name: "Clock in Database worker" })).toBeEnabled();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Clock out Database worker" }),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Clock in Database worker" }),
+  ).toBeEnabled();
   expect(screen.getByText("0 clocked in")).toBeInTheDocument();
   expect(screen.getByText("Last out at 12:01 PM")).toBeInTheDocument();
   expect(screen.getByText("Today’s records (2)")).toBeInTheDocument();
@@ -218,16 +257,25 @@ test("clocks out the displayed overnight entry and keeps the saved history", asy
 });
 
 test("preserves attendance on a rejected save and recovers after a refresh", async () => {
-  mockFetch.mockImplementation(async (_url, options) => options?.method === "POST"
-    ? response({ message: "Attendance changed. Refresh and try again." }, 409)
-    : response(schedule),
+  mockFetch.mockImplementation(async (_url, options) =>
+    options?.method === "POST"
+      ? response({ message: "Attendance changed. Refresh and try again." }, 409)
+      : response(schedule),
   );
   render(<SchedulingView initialNow={initialNow} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Clock out Database worker" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Attendance changed");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Clock out Database worker" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Attendance changed",
+  );
   expect(screen.getByText("1 clocked in")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Clock out Database worker" })).toBeEnabled();
-  expect(screen.queryByText("Database worker clocked out.")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Clock out Database worker" }),
+  ).toBeEnabled();
+  expect(
+    screen.queryByText("Database worker clocked out."),
+  ).not.toBeInTheDocument();
 
   mockFetch.mockResolvedValue(response({ ...schedule, entries: [] }));
   fireEvent.click(screen.getByRole("button", { name: "Refresh schedule" }));
@@ -236,27 +284,38 @@ test("preserves attendance on a rejected save and recovers after a refresh", asy
 });
 
 test("rejects a malformed successful attendance response without reporting success", async () => {
-  mockFetch.mockImplementation(async (_url, options) => options?.method === "POST"
-    ? response({ entry: { id: "invalid-entry" } })
-    : response(schedule),
+  mockFetch.mockImplementation(async (_url, options) =>
+    options?.method === "POST"
+      ? response({ entry: { id: "invalid-entry" } })
+      : response(schedule),
   );
   render(<SchedulingView initialNow={initialNow} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Clock out Database worker" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Could not save attendance.");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Clock out Database worker" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not save attendance.",
+  );
   expect(screen.getByText("1 clocked in")).toBeInTheDocument();
 });
 
 test("staff see their own schedule and clock themselves out without sending an employee ID", async () => {
-  const closed = { ...schedule.entries[0], clockedOutAt: "2026-10-22T05:01:00.000Z" };
+  const closed = {
+    ...schedule.entries[0],
+    clockedOutAt: "2026-10-22T05:01:00.000Z",
+  };
   let personal: ScheduleData = {
     ...schedule,
     canManageSchedule: false,
-    staff: [{ ...schedule.staff[0], role: "staff" }],
+    staff: [{ ...schedule.staff[0], roleId: "3" }],
     entries: [schedule.entries[0]],
   };
   mockFetch.mockImplementation(async (_url, options) => {
     if (options?.method === "POST") {
-      expect(JSON.parse(String(options.body))).toEqual({ action: "clock-out", entryId: "entry-1" });
+      expect(JSON.parse(String(options.body))).toEqual({
+        action: "clock-out",
+        entryId: "entry-1",
+      });
       personal = { ...personal, entries: [closed] };
       return response({ entry: closed });
     }
@@ -264,30 +323,61 @@ test("staff see their own schedule and clock themselves out without sending an e
   });
   render(<SchedulingView initialNow={initialNow} />);
   await screen.findByRole("heading", { name: "My schedule" });
-  expect(screen.getByRole("heading", { name: "My attendance" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Add shift" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Add shift for/ })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "My attendance" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Add shift" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /Add shift for/ }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByText("Database owner")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Refresh schedule" })).toBeEnabled();
-  fireEvent.click(screen.getByRole("button", { name: "Clock out Database worker" }));
-  expect(await screen.findByRole("button", { name: "Clock in Database worker" })).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "Refresh schedule" }),
+  ).toBeEnabled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Clock out Database worker" }),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Clock in Database worker" }),
+  ).toBeEnabled();
   expect(screen.getByText("Last out at 12:01 PM")).toBeInTheDocument();
 });
 
 test("managers can view another active employee's attendance without clocking them in or out", async () => {
-  mockFetch.mockResolvedValue(response({
-    ...schedule,
-    staff: [...schedule.staff, { id: "other-worker", name: "Other employee", role: "staff", isActive: true }],
-    entries: [...schedule.entries, {
-      id: "other-entry", staffId: "other-worker",
-      clockedInAt: initialNow, clockedOutAt: null,
-    }],
-  }));
+  mockFetch.mockResolvedValue(
+    response({
+      ...schedule,
+      staff: [
+        ...schedule.staff,
+        {
+          id: "other-worker",
+          name: "Other employee",
+          roleId: "3",
+          isActive: true,
+        },
+      ],
+      entries: [
+        ...schedule.entries,
+        {
+          id: "other-entry",
+          staffId: "other-worker",
+          clockedInAt: initialNow,
+          clockedOutAt: null,
+        },
+      ],
+    }),
+  );
   render(<SchedulingView initialNow={initialNow} />);
   await screen.findByRole("rowheader", { name: /Other employee/ });
   expect(screen.getByText("2 clocked in")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Clock out Database worker" })).toBeEnabled();
-  expect(screen.queryByRole("button", { name: /Clock (in|out) Other employee/ })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Clock out Database worker" }),
+  ).toBeEnabled();
+  expect(
+    screen.queryByRole("button", { name: /Clock (in|out) Other employee/ }),
+  ).not.toBeInTheDocument();
 });
 
 test("week navigation ignores older responses that finish after the latest week", async () => {
@@ -303,22 +393,29 @@ test("week navigation ignores older responses that finish after the latest week"
       }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Next week" }));
-  expect(screen.getByText("Loading schedule…")).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "Loading schedule" }),
+  ).toHaveAttribute("aria-busy", "true");
   expect(screen.queryByText(/Overnight/)).not.toBeInTheDocument();
   expect(mockFetch.mock.calls.at(-1)?.[0]).toBe(
     "/api/scheduling?weekStart=2026-10-26",
   );
 
+  // Trigger a newer request while the previous week request is still pending
   mockFetch.mockResolvedValueOnce(
     response({
       ...empty,
       staff: [{ ...schedule.staff[0], name: "Latest employee" }],
     }),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+  await act(async () => {
+    jest.setSystemTime(new Date("2026-10-23T05:00:00.000Z"));
+    jest.advanceTimersByTime(30_000);
+  });
+
   await screen.findByRole("button", { name: "Clock in Latest employee" });
   expect(mockFetch.mock.calls.at(-1)?.[0]).toBe(
-    "/api/scheduling?weekStart=2026-11-02",
+    "/api/scheduling?weekStart=2026-10-26",
   );
 
   await act(async () => finishOld(response(schedule)));

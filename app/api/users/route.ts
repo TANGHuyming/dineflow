@@ -41,6 +41,7 @@ const getCachedUsers = unstable_cache(
         id: users.id,
         name: users.name,
         email: users.email,
+        phone: users.phone,
         isActive: users.isActive,
         lastLoginAt: users.lastLoginAt,
         createdAt: users.createdAt,
@@ -108,6 +109,7 @@ export async function POST(req: Request) {
         name: body.name.trim(),
         email,
         passwordHash,
+        phone: body.phone?.trim(),
         roleId: body.roleId,
         isActive: body.isActive ?? true,
       })
@@ -117,7 +119,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json(sanitizeUser(inserted[0]), { status: 201 });
   } catch (error: any) {
-    console.log(error);
     if (error?.code === "23505") {
       return NextResponse.json(
         { error: "Email already exists" },

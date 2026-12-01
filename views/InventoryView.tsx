@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 
 import { cn, money } from "@/lib/utils";
 import {
@@ -140,9 +140,11 @@ export default function InventoryView() {
     void loadData();
   }, [loadData]);
 
+  const debounce = useRef("");
   // Debounced backend fetching per tab
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    if (debounce.current) clearTimeout(debounce.current);
+    debounce.current = setTimeout(() => {
       void loadItemsPage({
         page: itemsPage,
         pageSize: PAGE_SIZE,
@@ -150,8 +152,8 @@ export default function InventoryView() {
         statuses: statusFilter,
         supplierIds: supplierFilter,
       });
-    }, 250);
-    return () => window.clearTimeout(timer);
+    }, 300);
+    return () => clearTimeout(debounce.current);
   }, [itemsPage, itemsQuery, statusFilter, supplierFilter, loadItemsPage]);
 
   useEffect(() => {
@@ -495,11 +497,11 @@ export default function InventoryView() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] min-h-screen">
       <Tabs
         value={tab}
         onValueChange={(v) => setTab(String(v))}
-        className="space-y-4"
+        className="space-y-6"
       >
         {/* Tabs + dynamic add button */}
         <div className="flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3">

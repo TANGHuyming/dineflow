@@ -298,11 +298,11 @@ export default function UserManagementView() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] min-h-screen">
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(String(value))}
-        className="space-y-4"
+        className="space-y-6"
       >
         <div className="flex flex-col items-end justify-between gap-3 lg:flex-row lg:items-center">
           <TabsList className="w-full lg:w-3/4">
@@ -455,6 +455,7 @@ export default function UserManagementView() {
                   <TableRow>
                     <TableHead>User</TableHead>
                     <TableHead>Role</TableHead>
+                    <TableHead>Phone</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Last active</TableHead>
                     <TableHead className="w-24">
@@ -501,6 +502,11 @@ export default function UserManagementView() {
                         >
                           {getRole(user)}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm text-muted-foreground">
+                          {user.phone.length ? user.phone : "N/A"}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <StatusBadgeComponent
@@ -576,7 +582,7 @@ export default function UserManagementView() {
                         {getRole(user)}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
-                        {user.lastLoginAt ?? "N/A"}
+                        {formatDateTime(user.lastLoginAt) ?? "N/A"}
                       </span>
                     </div>
                   </div>

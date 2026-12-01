@@ -31,6 +31,7 @@ import {
   type SuppliersQueryParams,
 } from "@/lib/api/suppliers";
 import { createNotificationApi } from "@/lib/api/notifications";
+import { toast } from "sonner";
 
 export const UNITS = [
   "pc",
@@ -221,25 +222,35 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
 
   const addItem = useCallback(
     async (input: ItemInput) => {
-      const newItem = await saveInventoryItemApi(input);
-      await Promise.all([
-        loadItemsPage(lastItemsQuery.current),
-        refreshLookups(),
-      ]);
+      try {
+        const newItem = await saveInventoryItemApi(input);
+        await Promise.all([
+          loadItemsPage(lastItemsQuery.current),
+          refreshLookups(),
+        ]);
 
-      const status = getStatus(newItem);
-      if (status === "low" || status === "out") {
-        await createNotificationApi({
-          type: "inventory_alert",
-          message: `New inventory item added: ${newItem.name} is ${STATUS_LABEL[status]}`,
-          title: "Inventory Alert",
-        });
-      } else {
-        await createNotificationApi({
-          type: "inventory_alert",
-          message: `New inventory item added: ${newItem.name}`,
-          title: "Inventory Update",
-        });
+        const status = getStatus(newItem);
+        if (status === "low" || status === "out") {
+          await createNotificationApi({
+            type: "inventory_alert",
+            message: `New inventory item added: ${newItem.name} is ${STATUS_LABEL[status]}`,
+            title: "Inventory Alert",
+          });
+        } else {
+          await createNotificationApi({
+            type: "inventory_alert",
+            message: `New inventory item added: ${newItem.name}`,
+            title: "Inventory Update",
+          });
+        }
+
+        toast.success(`Item ${newItem.name} added successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to add item. Please try again.",
+        );
       }
     },
     [loadItemsPage, refreshLookups],
@@ -247,25 +258,35 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
 
   const updateItem = useCallback(
     async (id: string, input: ItemInput) => {
-      const updated = await saveInventoryItemApi({ ...input, id });
-      await Promise.all([
-        loadItemsPage(lastItemsQuery.current),
-        refreshLookups(),
-      ]);
+      try {
+        const updated = await saveInventoryItemApi({ ...input, id });
+        await Promise.all([
+          loadItemsPage(lastItemsQuery.current),
+          refreshLookups(),
+        ]);
 
-      const status = getStatus(updated);
-      if (status === "low" || status === "out") {
-        await createNotificationApi({
-          type: "inventory_alert",
-          message: `Inventory item updated: ${updated.name} is now ${STATUS_LABEL[status]}`,
-          title: "Inventory Alert",
-        });
-      } else {
-        await createNotificationApi({
-          type: "inventory_alert",
-          message: `Inventory item updated: ${updated.name} has been updated.`,
-          title: "Inventory Update",
-        });
+        const status = getStatus(updated);
+        if (status === "low" || status === "out") {
+          await createNotificationApi({
+            type: "inventory_alert",
+            message: `Inventory item updated: ${updated.name} is now ${STATUS_LABEL[status]}`,
+            title: "Inventory Alert",
+          });
+        } else {
+          await createNotificationApi({
+            type: "inventory_alert",
+            message: `Inventory item updated: ${updated.name} has been updated.`,
+            title: "Inventory Update",
+          });
+        }
+
+        toast.success(`Item ${updated.name} updated successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to update item. Please try again.",
+        );
       }
     },
     [loadItemsPage, refreshLookups],
@@ -273,68 +294,134 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
 
   const removeItem = useCallback(
     async (id: string) => {
-      await deleteInventoryItemApi(id);
-      await Promise.all([
-        loadItemsPage(lastItemsQuery.current),
-        refreshLookups(),
-      ]);
+      try {
+        await deleteInventoryItemApi(id);
+        await Promise.all([
+          loadItemsPage(lastItemsQuery.current),
+          refreshLookups(),
+        ]);
+
+        toast.success(`Item deleted successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to delete item. Please try again.",
+        );
+      }
     },
     [loadItemsPage, refreshLookups],
   );
 
   const addSupplier = useCallback(
     async (supplierData: Omit<Supplier, "id">) => {
-      await saveSupplierApi(supplierData);
-      await Promise.all([
-        loadSuppliersPage(lastSuppliersQuery.current),
-        refreshLookups(),
-      ]);
+      try {
+        await saveSupplierApi(supplierData);
+        await Promise.all([
+          loadSuppliersPage(lastSuppliersQuery.current),
+          refreshLookups(),
+        ]);
+        toast.success(`Supplier ${supplierData.name} added successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to add supplier. Please try again.",
+        );
+      }
     },
     [loadSuppliersPage, refreshLookups],
   );
 
   const updateSupplier = useCallback(
     async (id: string, supplierData: Partial<Supplier>) => {
-      await saveSupplierApi({ ...supplierData, id });
-      await Promise.all([
-        loadSuppliersPage(lastSuppliersQuery.current),
-        refreshLookups(),
-      ]);
+      try {
+        await saveSupplierApi({ ...supplierData, id });
+        await Promise.all([
+          loadSuppliersPage(lastSuppliersQuery.current),
+          refreshLookups(),
+        ]);
+
+        toast.success(`Supplier updated successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to update supplier. Please try again.",
+        );
+      }
     },
     [loadSuppliersPage, refreshLookups],
   );
 
   const removeSupplier = useCallback(
     async (id: string) => {
-      await deleteSupplierApi(id);
-      await Promise.all([
-        loadSuppliersPage(lastSuppliersQuery.current),
-        refreshLookups(),
-      ]);
+      try {
+        await deleteSupplierApi(id);
+        await Promise.all([
+          loadSuppliersPage(lastSuppliersQuery.current),
+          refreshLookups(),
+        ]);
+
+        toast.success(`Supplier deleted successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to delete supplier. Please try again.",
+        );
+      }
     },
     [loadSuppliersPage, refreshLookups],
   );
 
   const addMenuItem = useCallback(
     async (item: MenuItem) => {
-      await saveMenuItemApi(item);
-      await loadMenuPage(lastMenuQuery.current);
+      try {
+        await saveMenuItemApi(item);
+        await loadMenuPage(lastMenuQuery.current);
+        toast.success(`Menu item ${item.name} added successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to add menu item. Please try again.",
+        );
+      }
     },
     [loadMenuPage],
   );
 
   const updateMenuItem = useCallback(
     async (id: string, item: MenuItem) => {
-      await updateMenuItemApi({ ...item, id });
-      await loadMenuPage(lastMenuQuery.current);
+      try {
+        await updateMenuItemApi({ ...item, id });
+        await loadMenuPage(lastMenuQuery.current);
+        toast.success(`Menu item ${item.name} updated successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to update menu item. Please try again.",
+        );
+      }
     },
     [loadMenuPage],
   );
 
   const removeMenuItem = useCallback(
     async (id: string) => {
-      await deleteMenuItemApi(id);
-      await loadMenuPage(lastMenuQuery.current);
+      try {
+        await deleteMenuItemApi(id);
+        await loadMenuPage(lastMenuQuery.current);
+        toast.success(`Menu item deleted successfully.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to delete menu item. Please try again.",
+        );
+      }
     },
     [loadMenuPage],
   );

@@ -325,7 +325,7 @@ export default function BillingView() {
   return (
     <section
       aria-label="Billing"
-      className="min-h-[calc(100dvh-6rem)] space-y-6 rounded-xl bg-background p-4 text-foreground sm:p-6"
+      className="min-h-[calc(100dvh-6rem)] space-y-6 rounded-xl bg-background p-4 text-foreground sm:p-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]"
     >
       <h1 className="sr-only">Billing</h1>
       <header className="flex flex-wrap items-center justify-between gap-4">

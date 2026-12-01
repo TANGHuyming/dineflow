@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Roboto, Roboto_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import { ThemeProvider } from "next-themes";
 import { AppProvider } from "@/stores/AppStore";
+import { Toaster } from "sonner";
 import CsrfFetchPatch from "@/components/CsrfFetchPatch";
 
 const roboto = Roboto({
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <AppProvider>
             <main className="flex-1 p-4">{children}</main>
+            <Toaster position="bottom-right" richColors />
           </AppProvider>
         </ThemeProvider>
       </body>

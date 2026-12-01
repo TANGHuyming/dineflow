@@ -9,6 +9,7 @@ function mapApiUser(user: User): User {
     id: String((user as any).id),
     name: String((user as any).name ?? ""),
     email: String((user as any).email ?? ""),
+    phone: String((user as any).phone ?? ""),
     lastLoginAt: String((user as any).lastLoginAt ?? "—"),
     roleId: String((user as any).roleId ?? ""),
     role: role,
@@ -18,6 +19,7 @@ function mapApiUser(user: User): User {
     createdAt: String(
       (user as any).createdAt ?? new Date().toISOString().slice(0, 10),
     ),
+    password: "",
     isActive,
   };
 }

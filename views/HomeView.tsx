@@ -101,7 +101,9 @@ export default function HomeView() {
 
   // Filter tonight's reservations based on today's date
   const today = todayISO();
-  const tonightReservations = reservations.filter((r) => r.date === today);
+  const tonightReservations = reservations.filter(
+    (r) => r.date === today && r.status === "booked",
+  );
 
   // Low stock inventory placeholder (can be swapped with an inventory store if hooked up)
   const lowStock = inventoryItems.filter((item) => item.onHand <= item.lowAt);
@@ -128,7 +130,7 @@ export default function HomeView() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] min-h-screen">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>

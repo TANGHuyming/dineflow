@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import {
   createContext,
   useCallback,
@@ -101,24 +102,54 @@ export function UserProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const addUser = useCallback(async (input: CreateUserBody): Promise<User> => {
-    const saved = await createUser(input);
-    setUsers((prev) => [...prev, saved]);
-    return saved;
-  }, []);
+  const addUser = useCallback(
+    async (input: CreateUserBody): Promise<User | void> => {
+      try {
+        const saved = await createUser(input);
+        setUsers((prev) => [...prev, saved]);
+        toast.success(`User ${saved.name} created successfully.`);
+        return saved;
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to create user. Please try again.",
+        );
+      }
+    },
+    [],
+  );
 
   const updateUserRecord = useCallback(
-    async (id: string, input: UpdateUserBody): Promise<User> => {
-      const updated = await updateUser(id, input);
-      setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
-      return updated;
+    async (id: string, input: UpdateUserBody): Promise<User | void> => {
+      try {
+        const updated = await updateUser(id, input);
+        setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+        toast.success(`User ${updated.name} updated successfully.`);
+        return updated;
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to update user. Please try again.",
+        );
+      }
     },
     [],
   );
 
   const removeUser = useCallback(async (id: string): Promise<void> => {
-    await deleteUser(id);
-    setUsers((prev) => prev.filter((u) => u.id !== id));
+    try {
+      await deleteUser(id);
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+      toast.success(`User deleted successfully.`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete user. Please try again.",
+      );
+    }
   }, []);
 
   const value = useMemo(

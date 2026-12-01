@@ -122,7 +122,7 @@ export default function KitchenView() {
   }
 
   return (
-    <section className="min-h-[calc(100dvh-6rem)] space-y-6 rounded-xl bg-background p-4 text-foreground sm:p-6">
+    <section className="min-h-screen space-y-6 rounded-xl bg-background p-4 text-foreground sm:p-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]">
       <header className="flex items-center justify-between gap-4">
         <span
           role="status"
@@ -170,7 +170,7 @@ export default function KitchenView() {
             >
               <h2
                 id={"column-" + column.status}
-                className="mb-4 flex items-center gap-2 border-b pb-3 text-sm font-medium text-muted-foreground dark:border-[#26323a] dark:text-[#9eb0ba]"
+                className="mb-4 flex items-center gap-2 text-sm font-medium text-muted-foreground"
               >
                 {column.title}
                 <span className="font-normal dark:text-[#687b87]">
@@ -289,7 +289,7 @@ export default function KitchenView() {
                 })}
 
                 {columnTickets.length === 0 && !error && (
-                  <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground dark:border-[#26323a] dark:text-[#687b87]">
+                  <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground bg-background">
                     No {column.title.toLowerCase()} tickets
                   </p>
                 )}
