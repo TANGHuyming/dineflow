@@ -15,12 +15,15 @@ export function useNotifications({
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const inFlight = useRef(false);
+  const limit = useRef(10);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return; // skip if the last request is still running
     inFlight.current = true;
     try {
-      const data = await getNotificationsApi();
+      const data = await getNotificationsApi({
+        limit: limit.current,
+      });
       setNotifications(data.notifications);
       setUnreadCount(data.unreadCount);
     } catch (err) {
@@ -78,11 +81,12 @@ export function useNotifications({
   }, [refresh]);
 
   const loadMoreNotifications = useCallback(async () => {
+    limit.current += 10; // Increase the limit to fetch more notifications
     try {
       const data = await getNotificationsApi({
-        limit: notifications.length + 10,
+        limit: limit.current,
       });
-      setNotifications([...data.notifications]);
+      setNotifications(data.notifications);
       setUnreadCount(data.unreadCount);
     } catch (err) {
       console.error("Failed to load more notifications", err);
