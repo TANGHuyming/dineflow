@@ -36,7 +36,7 @@ export default function SidebarComponent() {
     if (!item.roles) return true;
 
     // Otherwise, check if the user's role is included in the allowed list
-    return item.roles.includes(currentRole);
+    return item.roles.includes(currentRole.toLowerCase());
   });
 
   return (
@@ -45,7 +45,7 @@ export default function SidebarComponent() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/" />}>
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-sm font-semibold text-black">
+              <div className="border-2 border-dotted flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-md font-semibold text-black">
                 DF
               </div>
               <span className="truncate font-semibold">DineFlow</span>

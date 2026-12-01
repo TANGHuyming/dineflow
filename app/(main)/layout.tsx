@@ -7,7 +7,7 @@ export default function MainLayout({ children }: LayoutProps<"/">) {
     <SidebarProvider>
       <SidebarComponent />
 
-      <SidebarInset>
+      <SidebarInset className="flex flex-col min-h-screen min-w-0">
         <HeaderComponent />
         <main className="p-4">{children}</main>
       </SidebarInset>

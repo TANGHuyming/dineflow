@@ -1,4 +1,6 @@
 "use client";
+
+import { toast } from "sonner";
 import {
   createContext,
   useCallback,
@@ -14,20 +16,20 @@ import {
   CreateUserBody,
   UpdateUserBody,
 } from "@/types/User";
-import { getUsers, createUser, updateUser, deleteUser } from "@/lib/api/users";
+import {
+  getUsers,
+  getUserRoles,
+  createUser,
+  updateUser,
+  deleteUser,
+} from "@/lib/api/users";
 
 /* ------------------------------------------------------------------ */
-/* Types & Helpers                                                     */
+/* Types & Helpers                                                    */
 /* ------------------------------------------------------------------ */
 export const STATUS_LABEL: Record<UserStatus, string> = {
   active: "Active",
   disabled: "Disabled",
-};
-
-export const ROLE_LABEL: Record<UserRole, string> = {
-  owner: "Owner",
-  manager: "Manager",
-  staff: "Staff",
 };
 
 export const statusBadge: Record<UserStatus, string> = {
@@ -35,7 +37,7 @@ export const statusBadge: Record<UserStatus, string> = {
   disabled: "bg-slate-500/15 text-slate-700 dark:text-slate-400",
 };
 
-export const roleBadge: Record<UserRole, string> = {
+export const roleBadge: Record<string, string> = {
   owner: "bg-violet-500/15 text-violet-700 dark:text-violet-400",
   manager: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400",
   staff: "bg-slate-500/15 text-slate-700 dark:text-slate-400",
@@ -60,14 +62,15 @@ export function getInitials(name: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Context                                                             */
+/* Context                                                            */
 /* ------------------------------------------------------------------ */
 type UserContextValue = {
   users: User[];
+  userRoles: UserRole[];
   loading: boolean;
-  loadData: (params?: any) => Promise<void>;
+  loadData: (params?: any, isSilent?: boolean) => Promise<void>;
   addUser: (input: CreateUserBody) => Promise<User>;
-  updateUserRecord: (id: string, input: UpdateUserBody) => Promise<void>;
+  updateUserRecord: (id: string, input: UpdateUserBody) => Promise<User>;
   removeUser: (id: string) => Promise<void>;
 };
 
@@ -75,93 +78,99 @@ const UserContext = createContext<UserContextValue | null>(null);
 
 export function UserProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [userRoles, setUserRoles] = useState<UserRole[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const loadData = useCallback(async (params?: any) => {
-    setLoading(true);
-    try {
-      const data = await getUsers(params);
-      setUsers(data);
-    } catch (error) {
-      console.error("Failed to fetch users:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const addUser = useCallback(
-    async (input: CreateUserBody) => {
-      const tempId = `temp-${Date.now()}`;
-      const optimistic: User = {
-        id: tempId,
-        name: input.name,
-        email: input.email,
-        role: input.role as UserRole,
-        isActive: input.isActive ?? true,
-        lastLoginAt: "—",
-        updatedAt: new Date().toISOString().slice(0, 10),
-        createdAt: new Date().toISOString().slice(0, 10),
-      };
-
-      // Optimistic update
-      setUsers((prev) => [...prev, optimistic]);
-
+  const loadData = useCallback(
+    async (params?: any, isSilent: boolean = false) => {
+      if (!isSilent) {
+        setLoading(true);
+      }
       try {
-        const saved = await createUser(input);
-        setUsers((prev) => prev.map((u) => (u.id === tempId ? saved : u)));
-        return saved;
+        const [fetchedUsers, roles] = await Promise.all([
+          getUsers(params),
+          getUserRoles(),
+        ]);
+        setUsers(fetchedUsers);
+        setUserRoles(roles);
       } catch (error) {
-        console.error("Failed to add user:", error);
-        loadData();
-        throw error;
+        console.error("Failed to fetch users:", error);
+      } finally {
+        setLoading(false);
       }
     },
-    [loadData],
+    [],
+  );
+
+  const addUser = useCallback(
+    async (input: CreateUserBody): Promise<User | void> => {
+      try {
+        const saved = await createUser(input);
+        setUsers((prev) => [...prev, saved]);
+        toast.success(`User ${saved.name} created successfully.`);
+        return saved;
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to create user. Please try again.",
+        );
+      }
+    },
+    [],
   );
 
   const updateUserRecord = useCallback(
-    async (id: string, input: UpdateUserBody) => {
-      // Optimistic update
-      setUsers((prev) =>
-        prev.map((u) => (u.id === id ? { ...u, ...input } : u)),
-      );
-
+    async (id: string, input: UpdateUserBody): Promise<User | void> => {
       try {
-        const saved = await updateUser(id, input);
-        setUsers((prev) => prev.map((u) => (u.id === id ? saved : u)));
+        const updated = await updateUser(id, input);
+        setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+        toast.success(`User ${updated.name} updated successfully.`);
+        return updated;
       } catch (error) {
-        console.error("Failed to update user:", error);
-        loadData();
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to update user. Please try again.",
+        );
       }
     },
-    [loadData],
+    [],
   );
 
-  const removeUser = useCallback(
-    async (id: string) => {
-      // Optimistic update
+  const removeUser = useCallback(async (id: string): Promise<void> => {
+    try {
+      await deleteUser(id);
       setUsers((prev) => prev.filter((u) => u.id !== id));
-
-      try {
-        await deleteUser(id);
-      } catch (error) {
-        console.error("Failed to delete user:", error);
-        loadData();
-      }
-    },
-    [loadData],
-  );
+      toast.success(`User deleted successfully.`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete user. Please try again.",
+      );
+    }
+  }, []);
 
   const value = useMemo(
     () => ({
       users,
+      userRoles,
       loading,
       loadData,
       addUser,
       updateUserRecord,
       removeUser,
     }),
-    [users, loading, loadData, addUser, updateUserRecord, removeUser],
+    [
+      users,
+      userRoles,
+      loading,
+      loadData,
+      addUser,
+      updateUserRecord,
+      removeUser,
+    ],
   );
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;

@@ -3,13 +3,12 @@ import { useEffect } from "react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Role, AuthUser, Credentials, LoginResult } from "@/types/Auth";
 import { login as apiLogin, logout as apiLogout } from "@/lib/api/users"; // Import your API helper
+import { toast } from "sonner";
 
 /* ------------------------------------------------------------------ */
 /* Roles                                                             */
 /* ------------------------------------------------------------------ */
-export const ROLES = ["guest", "staff", "manager", "owner"] as const;
-
-export const ROLE_LABEL: Record<Role, string> = {
+export const ROLE_LABEL: Record<string, string> = {
   guest: "Guest",
   staff: "Staff",
   manager: "Manager",
@@ -17,7 +16,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 /** Where each role lands after signing in. Adjust to your routes. */
-export const ROLE_HOME: Record<Role, string> = {
+export const ROLE_HOME: Record<string, string> = {
   guest: "/order",
   staff: "/order",
   manager: "/",
@@ -68,7 +67,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login({ email, password }: Credentials): Promise<LoginResult> {
     try {
-      // Call the real API helper we created earlier
       const data = await apiLogin({ email, password });
 
       if (data.success && data.user) {
@@ -78,17 +76,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: data.user.role,
         };
         setUser(signedIn);
+        toast.success(`Welcome back, ${signedIn.name}!`);
         return { ok: true, user: signedIn };
       }
 
-      return {
-        ok: false,
-        error: data.message || "Incorrect email or password.",
-      };
+      throw new Error(data.error || "Incorrect email or password.");
     } catch (err: any) {
+      toast.error(err.message || "Login failed. Please try again.");
       return {
         ok: false,
-        error: err.message || "Incorrect email or password.",
+        error: err.message || "Login failed. Please try again.",
       };
     }
   }
@@ -98,8 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     try {
       await apiLogout();
-    } catch (err) {
-      console.error("Logout API failed, clearing client state anyway", err);
+      toast.success("Logged out successfully.");
+    } catch {
+      toast.error("Logout failed. Please try again.");
     } finally {
       setUser(null);
     }

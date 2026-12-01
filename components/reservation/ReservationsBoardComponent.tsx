@@ -1,17 +1,16 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import {
-  useReservations,
-  formatDate,
-  addDays,
-} from "@/stores/ReservationStore";
+import { useReservations, addDays } from "@/stores/ReservationStore";
+import { formatDate } from "@/lib/utils";
 import {
   Reservation,
+  FormErrors,
   ReservationInput,
   ReservationStatus,
   Group,
 } from "@/types/Reservation";
+import { createReservationSchema } from "@/lib/validation/reservation";
 
 import {
   CalendarDays,
@@ -27,10 +26,8 @@ import CalendarGridComponent from "@/components/reservation/CalendarGridComponen
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -44,6 +41,7 @@ export default function ReservationsBoardComponent({
   const { reservations, addReservation, updateReservation, cancelReservation } =
     useReservations();
 
+  const [reservationErrors, setReservationErrors] = useState<FormErrors>({});
   const [date, setDate] = useState(today);
   const [tab, setTab] = useState<Group>("upcoming");
   const [view, setView] = useState<"list" | "calendar">("list");
@@ -104,8 +102,22 @@ export default function ReservationsBoardComponent({
   };
 
   function handleSave(input: ReservationInput) {
-    if (editing) updateReservation(editing.id, input);
-    else addReservation(input);
+    const result = createReservationSchema(today).safeParse(input);
+
+    if (!result.success) {
+      const next: FormErrors = {};
+      for (const issue of result.error.issues) {
+        const key = issue.path[0] as keyof FormErrors;
+        next[key] ??= issue.message;
+      }
+      setReservationErrors(next);
+      return;
+    }
+
+    setReservationErrors({});
+
+    if (editing) updateReservation(editing.id, result.data);
+    else addReservation(result.data);
     // Jump to the day that was just saved so the booking is visible.
     selectDate(input.date);
     setTab("upcoming");
@@ -140,7 +152,7 @@ export default function ReservationsBoardComponent({
         : formatDate(date);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 min-h-screen bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]">
       {/* Tabs + actions */}
       <div className="flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3">
         <Tabs
@@ -352,6 +364,7 @@ export default function ReservationsBoardComponent({
           </DialogHeader>
           <ReservationFormComponent
             key={formKey}
+            errors={reservationErrors}
             reservation={editing}
             defaultDate={date}
             onSubmit={handleSave}
@@ -361,30 +374,31 @@ export default function ReservationsBoardComponent({
 
       {/* Cancel dialog */}
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-full">
           <DialogHeader>
-            <DialogTitle>
-              Cancel {cancelling?.name}&apos;s reservation?
-            </DialogTitle>
+            <DialogTitle>Cancel {cancelling?.name}'s reservation?</DialogTitle>
             <DialogDescription>
               The table is released on the floor plan. Use no-show if the guests
-              didn&apos;t arrive.
+              didn't arrive.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
-              Keep reservation
-            </DialogClose>
-            <Button variant="outline" onClick={() => confirmCancel("no-show")}>
-              Mark as no-show
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => confirmCancel("cancelled")}
-            >
-              Cancel reservation
-            </Button>
-          </DialogFooter>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setCancelOpen(false)}
+          >
+            Keep reservation
+          </Button>
+          <Button variant="outline" onClick={() => confirmCancel("no-show")}>
+            Mark as no-show
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => confirmCancel("cancelled")}
+          >
+            Cancel reservation
+          </Button>
         </DialogContent>
       </Dialog>
     </div>
