@@ -229,6 +229,10 @@ export default function HomeView() {
                   <span className="size-3 rounded-sm border border-dashed border-primary" />
                   Reserved
                 </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-3 rounded-sm border border-amber-500/60 bg-amber-500/15" />
+                  Cleaning
+                </span>
               </div>
             </CardContent>
           </Card>
