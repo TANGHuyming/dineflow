@@ -210,6 +210,7 @@ export const orders = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     tableNumber: integer("table_number").notNull(),
     status: orderStatusEnum().notNull().default("pending"),
+    notes: text("notes").notNull().default(""),
     // NULL identifies older orders whose actual stock deductions are unknown.
     inventoryDeductions: jsonb("inventory_deductions").$type<
       OrderInventoryDeduction[]

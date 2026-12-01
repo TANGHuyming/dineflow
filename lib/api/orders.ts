@@ -25,8 +25,8 @@ function mapApiMenuAndOrders(data: { menu: MenuItem[]; orders: SavedOrder[] }) {
   };
 }
 
-export async function getMenuAndOrders() {
-  const res = await fetch("/api/orders", { method: "GET" });
+export async function getMenuAndOrders(signal?: AbortSignal) {
+  const res = await fetch("/api/orders", { method: "GET", signal });
   const data = await res.json();
   if (!res.ok)
     throw new Error(data.message ?? "Failed to fetch catalog and orders");

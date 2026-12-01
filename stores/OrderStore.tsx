@@ -5,6 +5,7 @@ import {
   useContext,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import {
@@ -15,9 +16,19 @@ import {
 } from "@/lib/api/orders";
 import type { MenuItem } from "@/types/Menu";
 import type { Tickets } from "@/types/Tickets";
-import type { KitchenTicket } from "@/types/KitchenTicket";
+import type { KitchenTicket, KitchenTicketItem } from "@/types/KitchenTicket";
 import type { OrderStatus, SavedOrder } from "@/types/Order";
 import { toast } from "sonner";
+
+const stationsByCategory: Record<MenuItem["category"], KitchenTicketItem["station"]> = {
+  Starters: "Kitchen",
+  Mains: "Kitchen",
+  Sides: "Kitchen",
+  Desserts: "Dessert",
+  Beverages: "Bar",
+};
+
+type LoadOptions = { background?: boolean; signal?: AbortSignal };
 
 type OrderContextValue = {
   menu: Record<string, MenuItem[]>;
@@ -27,11 +38,13 @@ type OrderContextValue = {
   updateKitchenStatus: (id: string, status: OrderStatus) => Promise<void>;
   cancelKitchenOrder: (id: string, reason: string) => Promise<void>;
   tickets: Tickets;
+  draftNotes: Record<number, string>;
+  setDraftNote: (tableNumber: number, note: string) => void;
   loading: boolean;
   error: string | null;
   setTickets: React.Dispatch<React.SetStateAction<Tickets>>;
   sendOrderToKitchen: (tableNumber: number) => Promise<void>;
-  loadData: () => Promise<void>;
+  loadData: (options?: LoadOptions) => Promise<void>;
 };
 
 const OrderContext = createContext<OrderContextValue | null>(null);
@@ -39,21 +52,35 @@ const OrderContext = createContext<OrderContextValue | null>(null);
 export function OrderProvider({ children }: { children: ReactNode }) {
   const [menuList, setMenuList] = useState<MenuItem[]>([]);
   const [tickets, setTickets] = useState<Tickets>({});
+  const [draftNotes, setDraftNotes] = useState<Record<number, string>>({});
+  const setDraftNote = useCallback((tableNumber: number, note: string) => {
+    setDraftNotes((current) => ({ ...current, [tableNumber]: note }));
+  }, []);
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<SavedOrder[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const latestRequest = useRef(0);
+  const orderRevision = useRef(0);
+
+  const loadData = useCallback(async ({ background = false, signal }: LoadOptions = {}) => {
+    // A completed status change takes precedence over an older server snapshot.
+    const request = ++latestRequest.current;
+    const revision = orderRevision.current;
+    const isCurrent = () => request === latestRequest.current && !signal?.aborted;
+    if (!background) setLoading(true);
     try {
-      const data = await getMenuAndOrders();
+      const data = await getMenuAndOrders(signal);
+      if (!isCurrent() || revision !== orderRevision.current) return;
       setMenuList(data.menu);
       setOrders(data.orders);
+      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load orders");
+      if (isCurrent() && revision === orderRevision.current) {
+        setError(err instanceof Error ? err.message : "Failed to load orders");
+      }
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
@@ -88,10 +115,12 @@ export function OrderProvider({ children }: { children: ReactNode }) {
         canCancel: order.canCancel,
         cancellationBlockReason: order.cancellationBlockReason,
         createdAt: order.createdAt,
+        notes: order.notes,
         items: order.items.map((item) => ({
           id: item.id,
           name: itemsById[item.menuItemId]?.name ?? "Unknown menu item",
           quantity: item.quantity,
+          station: stationsByCategory[itemsById[item.menuItemId]?.category] ?? "Unassigned",
         })),
       }));
   }, [orders, itemsById]);
@@ -100,6 +129,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     async (id: string, status: OrderStatus) => {
       try {
         const updated = await updateOrderStatusApi(id, status);
+        orderRevision.current++;
         setOrders((current) =>
           current.map((order) =>
             order.id === updated.id
@@ -120,6 +150,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   const cancelKitchenOrder = useCallback(async (id: string, reason: string) => {
     try {
       const updated = await cancelOrderApi(id, reason);
+      orderRevision.current++;
       setOrders((current) =>
         current.map((order) =>
           order.id === updated.id
@@ -150,7 +181,9 @@ export function OrderProvider({ children }: { children: ReactNode }) {
           }),
         );
 
-        await apiCreateOrder({ tableNumber, items });
+        const notes = draftNotes[tableNumber]?.trim() || undefined;
+        await apiCreateOrder({ tableNumber, items, notes });
+        setDraftNote(tableNumber, "");
 
         setTickets((prev) => ({ ...prev, [tableNumber]: {} }));
         await loadData(); // Refresh orders after sending to kitchen
@@ -161,9 +194,10 @@ export function OrderProvider({ children }: { children: ReactNode }) {
         toast.error(
           `Failed to send order to kitchen: ${error instanceof Error ? error.message : "Unknown error"}`,
         );
+        throw error;
       }
     },
-    [tickets, itemsById, loadData],
+    [tickets, draftNotes, setDraftNote, itemsById, loadData],
   );
 
   const value = useMemo(
@@ -172,6 +206,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       itemsById,
       categories,
       tickets,
+      draftNotes,
+      setDraftNote,
       loading,
       error,
       kitchenTickets,
@@ -186,6 +222,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       itemsById,
       categories,
       tickets,
+      draftNotes,
+      setDraftNote,
       loading,
       error,
       kitchenTickets,

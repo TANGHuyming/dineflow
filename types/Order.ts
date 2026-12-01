@@ -4,7 +4,10 @@ export type OrderItemInput = {
   price: number;
 };
 
+export const MAX_ORDER_NOTE_LENGTH = 500;
+
 export type CreateOrderInput = {
+  notes?: string;
   tableNumber: number;
   items: OrderItemInput[];
 };
@@ -17,6 +20,7 @@ export type OrderStatus =
   | "cancelled";
 
 export type SavedOrder = {
+  notes?: string;
   id: string;
   tableNumber: number;
   status: OrderStatus;
