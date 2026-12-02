@@ -176,3 +176,21 @@ test("collects one guest share and shows the remaining balance after refresh", a
   expect(await screen.findByRole("button", { name: "Pay guest 2" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Paid" })).toBeDisabled();
 });
+
+test("lets the cashier enter unequal payments and calculates the last guest's balance", async () => {
+  const bill = { ...openBill, totalCents: 2100, taxCents: 100 };
+  mockFetch.mockResolvedValue(response({ bills: [bill] }));
+  render(<BillingView />);
+  fireEvent.click(await screen.findByRole("button", { name: "By amount" }));
+  fireEvent.change(screen.getByLabelText("Guest 1 amount"), { target: { value: "22" } });
+  expect(screen.getByRole("alert")).toHaveTextContent("add up to the bill total");
+  fireEvent.change(screen.getByLabelText("Guest 1 amount"), { target: { value: "10.00" } });
+  expect(screen.getByText("$11.00")).toBeInTheDocument();
+  mockFetch.mockResolvedValueOnce(response({ bill: { ...bill, id: "split", balanceCents: 1100, splitMode: "amount",
+    guestChecks: [{ guestNumber: 1, amountCents: 1000, paidAt: "2026-12-02T10:00:00Z" },
+      { guestNumber: 2, amountCents: 1100, paidAt: null }] } }));
+  fireEvent.click(screen.getByRole("button", { name: "Pay guest 1" }));
+  await screen.findByText("Balance due $11.00");
+  const post = mockFetch.mock.calls.find(([, options]) => options?.method === "POST");
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ splitMode: "amount", guestAmountsCents: [1000, 1100] });
+});

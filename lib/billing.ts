@@ -1,4 +1,4 @@
-import type { Bill, BillItem } from "@/types/Bill";
+import type { Bill, BillItem, SplitMode } from "@/types/Bill";
 
 export function getBillTotalCents(items: BillItem[]) {
   return items.reduce((total, item) => {
@@ -75,7 +75,7 @@ export function splitBillEvenly(totalCents: number, guestCount: number) {
   );
 }
 
-export function getGuestBills(bill: Bill) {
+export function getGuestBills(bill: Pick<Bill, "guestCount" | "items">) {
   if (!Number.isSafeInteger(bill.guestCount) || bill.guestCount < 1) {
     throw new RangeError("The guest count must be a positive integer.");
   }
@@ -112,7 +112,20 @@ export function billAmounts(items: BillItem[], taxRateBps: number) {
   return { taxCents, totalCents, balanceCents: totalCents };
 }
 
-export function guestAmounts(bill: Bill, mode: "even" | "guest") {
+export function guestAmounts(
+  bill: Pick<Bill, "items" | "guestCount" | "totalCents" | "guestChecks">,
+  mode: SplitMode,
+  amounts?: number[],
+) {
+  if (mode === "amount") {
+    const shares = bill.guestChecks?.map(check => check.amountCents) ?? amounts;
+    if (!shares || shares.length !== bill.guestCount ||
+        shares.some(amount => !Number.isSafeInteger(amount) || amount < 0) ||
+        shares.reduce((total, amount) => total + amount, 0) !== bill.totalCents) {
+      throw new RangeError("Guest amounts must add up to the bill total.");
+    }
+    return shares;
+  }
   if (mode === "even") return splitBillEvenly(bill.totalCents, bill.guestCount);
   const subtotals = getGuestBills(bill).map(guest => guest.totalCents);
   const subtotal = getBillTotalCents(bill.items);

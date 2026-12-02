@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BillingAccessError, getBillsApi, recordBillPaymentApi } from "@/lib/api/bills";
-import { getGuestBills, guestAmounts } from "@/lib/billing";
+import { getGuestBills, guestAmounts, splitBillEvenly } from "@/lib/billing";
 import { cn, money } from "@/lib/utils";
-import type { Bill, BillItem, RecordBillPaymentInput } from "@/types/Bill";
+import type { Bill, BillItem, RecordBillPaymentInput, SplitMode } from "@/types/Bill";
 import BillingSkeleton from "@/components/BillingSkeleton";
 
 function BillLines({ items }: { items: BillItem[] }) {
@@ -34,7 +34,8 @@ function BillDetails({
   busy: boolean;
   onPay: (input: RecordBillPaymentInput) => Promise<void>;
 }) {
-  const [splitMode, setSplitMode] = useState<"even" | "guest">(bill.splitMode ?? "even");
+  const [splitMode, setSplitMode] = useState<SplitMode>(bill.splitMode ?? "even");
+  const [amountInputs, setAmountInputs] = useState<Record<number, string>>({});
   const [guestCountInput, setGuestCountInput] = useState(
     String(bill.guestCount),
   );
@@ -61,7 +62,18 @@ function BillDetails({
   try {
     if (!validGuests)
       throw new RangeError("Enter a guest count between 1 and 100.");
-    shares = guestAmounts(preview, splitMode);
+    let customAmounts: number[] | undefined;
+    if (splitMode === "amount" && !started) {
+      const defaults = splitBillEvenly(bill.totalCents, guestCount);
+      const amounts = defaults.slice(0, -1).map((fallback, index) => {
+        const value = amountInputs[index];
+        if (value === undefined) return fallback;
+        if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return NaN;
+        return Math.round(Number(value) * 100);
+      });
+      customAmounts = [...amounts, bill.totalCents - amounts.reduce((sum, cents) => sum + cents, 0)];
+    }
+    shares = guestAmounts(preview, splitMode, customAmounts);
     if (splitMode === "guest") guestBills = getGuestBills(preview);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
@@ -145,6 +157,9 @@ function BillDetails({
           >
             By guest
           </Button>
+          <Button type="button" variant={splitMode === "amount" ? "default" : "outline"}
+            aria-pressed={splitMode === "amount"} disabled={busy || started || isPaid}
+            onClick={() => setSplitMode("amount")}>By amount</Button>
         </div>
       </div>
 
@@ -189,6 +204,20 @@ function BillDetails({
           ))}
         </fieldset>
       )}
+      {splitMode === "amount" && validGuests && !started && !isPaid && (
+        <fieldset disabled={busy} className="space-y-2 rounded-lg border p-4">
+          <legend className="px-1 text-sm font-medium">Guest payments (USD)</legend>
+          {splitBillEvenly(bill.totalCents, guestCount).slice(0, -1).map((cents, index) => (
+            <label key={index} className="flex items-center justify-between gap-4">
+              Guest {index + 1} amount
+              <input type="text" inputMode="decimal" className="w-24 rounded-lg border px-2 py-1"
+                value={amountInputs[index] ?? (cents / 100).toFixed(2)}
+                onChange={event => setAmountInputs({ ...amountInputs, [index]: event.target.value })} />
+            </label>
+          ))}
+          <p className="text-sm text-muted-foreground">Guest {guestCount} pays the remaining amount.</p>
+        </fieldset>
+      )}
       {splitError && (
         <p
           role="alert"
@@ -197,7 +226,7 @@ function BillDetails({
           {splitError} The full bill is shown below.
         </p>
       )}
-      {splitMode === "even" || splitError ? (
+      {splitMode !== "guest" || splitError ? (
         <BillLines items={bill.items} />
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
@@ -245,6 +274,7 @@ function BillDetails({
                     onClick={() => void onPay({
                       tableNumber: bill.tableNumber, orderIds: bill.orderIds, expectedTotalCents: bill.totalCents,
                       guestCount, guestAssignments: paymentAssignments, splitMode, guestNumber: index + 1,
+                      guestAmountsCents: splitMode === "amount" && !started ? shares : undefined,
                       billId: started ? bill.id : undefined,
                     })}>
                     {bill.guestChecks?.[index]?.paidAt ? "Paid" : `Pay guest ${index + 1}`}

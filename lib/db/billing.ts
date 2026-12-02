@@ -69,9 +69,15 @@ export function parsePaymentInput(body: unknown): RecordBillPaymentInput {
   const { guestNumber, splitMode, billId } = input;
   if (
     (guestNumber !== undefined && (typeof guestNumber !== "number" || !Number.isInteger(guestNumber) || guestNumber < 1 || guestNumber > guestCount)) ||
-    (splitMode !== undefined && splitMode !== "even" && splitMode !== "guest") ||
+    (splitMode !== undefined && splitMode !== "even" && splitMode !== "guest" && splitMode !== "amount") ||
     (billId !== undefined && (typeof billId !== "string" || !uuidPattern.test(billId) || guestNumber === undefined))
   ) throw new BillingError("Invalid guest payment.", 400);
+  const guestAmountsCents = input.guestAmountsCents;
+  if (guestAmountsCents !== undefined &&
+      (!Array.isArray(guestAmountsCents) || guestAmountsCents.length !== guestCount ||
+      guestAmountsCents.some(value => !Number.isSafeInteger(value) || value < 0))) {
+    throw new BillingError("Invalid guest amounts.", 400);
+  }
   const assignments: Record<string, number | null> = {};
   for (const [id, guest] of Object.entries(guestAssignments)) {
     if (
@@ -92,7 +98,7 @@ export function parsePaymentInput(body: unknown): RecordBillPaymentInput {
     guestCount,
     orderIds,
     guestAssignments: assignments,
-    billId, guestNumber, splitMode,
+    billId, guestNumber, splitMode, guestAmountsCents,
   };
 }
 
@@ -194,8 +200,12 @@ function savedBill(payment: typeof billPayments.$inferSelect, orderIds: string[]
   };
 }
 
-function takeGuestPayment(bill: Bill, guestNumber: number) {
-  const checks = bill.guestChecks ?? guestAmounts(bill, bill.splitMode ?? "even").map((amountCents, index) => ({
+function takeGuestPayment(
+  bill: Pick<Bill, "items" | "guestCount" | "totalCents" | "guestChecks" | "splitMode">,
+  guestNumber: number,
+  amounts?: number[],
+) {
+  const checks = bill.guestChecks ?? guestAmounts(bill, bill.splitMode ?? "even", amounts).map((amountCents, index) => ({
     guestNumber: index + 1, amountCents, paidAt: null,
   }));
   const check = checks.find(entry => entry.guestNumber === guestNumber);
@@ -263,7 +273,7 @@ export async function recordBillPayment(
     const lines = await tx
       .select({
         id: orderItems.id,
-          menuItemId: orderItems.menuItemId,
+        menuItemId: orderItems.menuItemId,
         name: menuItems.name,
         orderId: orderItems.orderId,
         quantity: orderItems.quantity,
@@ -285,7 +295,7 @@ export async function recordBillPayment(
     }
     const items: BillItem[] = lines.map((line) => ({
       id: line.id,
-          menuItemId: line.menuItemId,
+      menuItemId: line.menuItemId,
       name: line.name ?? "Unknown menu item",
       quantity: line.quantity,
       unitPriceCents: line.unitPriceCents,
@@ -299,13 +309,10 @@ export async function recordBillPayment(
       );
     }
     const splitMode = input.splitMode ?? "even";
-    const bill: Bill = {
-      id: "", orderIds: input.orderIds, tableNumber: input.tableNumber, guestCount: input.guestCount,
-      items, totalCents, taxCents, splitMode, status: "unpaid", paidAt: null, createdAt: new Date().toISOString(),
-    };
+    const bill = { items, totalCents, guestCount: input.guestCount, splitMode };
     let settlement;
     try {
-      settlement = input.guestNumber ? takeGuestPayment(bill, input.guestNumber) : { balanceCents: 0, guestChecks: null };
+      settlement = input.guestNumber ? takeGuestPayment(bill, input.guestNumber, input.guestAmountsCents) : { balanceCents: 0, guestChecks: null };
     } catch (cause) {
       if (cause instanceof RangeError) throw new BillingError(cause.message, 400);
       throw cause;

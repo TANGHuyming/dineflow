@@ -257,3 +257,22 @@ test("guest payments freeze tax and shares, survive reload, and reject duplicate
     process.env.BILL_TAX_BPS = "0";
   }
 });
+
+test("a $21 tax-inclusive bill accepts separate $10 and $11 guest payments", async () => {
+  process.env.BILL_TAX_BPS = "500";
+  try {
+    await pool.query("UPDATE menu_items SET price = 1000 WHERE id = $1", [menuId]);
+    await submitOrder(4, 2);
+    const [bill] = await billing.listBills();
+    const payment = { ...paymentInput(bill), splitMode: "amount" as const, guestNumber: 1 };
+    await assert.rejects(billing.recordBillPayment({ ...payment, guestAmountsCents: [1000, 900] }), { status: 400 });
+    const partial = await billing.recordBillPayment({ ...payment, guestAmountsCents: [1000, 1100] });
+    assert.equal(partial.totalCents, 2100);
+    assert.equal(partial.balanceCents, 1100);
+    const settled = await billing.recordBillPayment({ ...payment, billId: partial.id, guestNumber: 2 });
+    assert.equal(settled.balanceCents, 0);
+    assert.deepEqual(settled.guestChecks?.map(check => check.amountCents), [1000, 1100]);
+  } finally {
+    process.env.BILL_TAX_BPS = "0";
+  }
+});

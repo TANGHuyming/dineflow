@@ -32,11 +32,12 @@ let baseUrl: string;
 let serverLog = "";
 let staffCookie: string;
 let managerCookie: string;
+let csrfToken: string;
 
 async function request(path: string, cookie?: string, body?: unknown, method = body === undefined ? "GET" : "POST") {
   return fetch(`${baseUrl}${path}`, {
     method, redirect: "manual", signal: AbortSignal.timeout(60_000),
-    headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: { Cookie: [cookie, `csrf_token=${csrfToken}`].filter(Boolean).join("; "), "X-CSRF-Token": csrfToken, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -49,7 +50,7 @@ async function login(role: "staff" | "manager") {
   const response = await request("/api/auth/login", undefined, { email: `${role}@verify.invalid`, password });
   const data = await json<{ user: { id: string } }>(response);
   assert.equal(data.user.id, role === "staff" ? staffId : managerId);
-  const cookie = response.headers.get("set-cookie")?.split(";")[0];
+  const cookie = response.headers.getSetCookie().find(value => value.startsWith("auth_token="))?.split(";")[0];
   assert.ok(cookie);
   assert.ok(cookie.startsWith("auth_token="));
   return cookie;
@@ -74,7 +75,8 @@ before(async () => {
   }
   const hash = await projectRequire("bcrypt").hash(password, 4);
   for (const [id, role] of [[staffId, "staff"], [managerId, "manager"]]) {
-    await pool.query('INSERT INTO users (id, name, email, "passwordHash", role) VALUES ($1, $2, $3, $4, $5)', [id, role, `${role}@verify.invalid`, hash, role]);
+    const roleRow = await pool.query("INSERT INTO roles(name) VALUES (initcap($1)) RETURNING id", [role]);
+    await pool.query('INSERT INTO users (id, name, email, "passwordHash", role_id) VALUES ($1, $2, $3, $4, $5)', [id, role, `${role}@verify.invalid`, hash, roleRow.rows[0].id]);
   }
   const supplier = await pool.query("INSERT INTO suppliers (name, phone, email) VALUES ('Verification supplier', '', '') RETURNING id");
   await pool.query("INSERT INTO inventory_items (id, name, unit, on_hand, supplier_id) VALUES ($1, 'Verification ingredient', 'kg', 20, $2)", [inventoryId, supplier.rows[0].id]);
@@ -85,7 +87,7 @@ before(async () => {
   // A separate source copy avoids the developer's running server and .next lock.
   const root = process.cwd();
   copyRoot = await mkdtemp(join(tmpdir(), "dineflow-http-"));
-  for (const name of ["app", "components", "hooks", "lib", "stores", "styles", "types", "views", "public", "proxy.ts", "next.config.ts", "tsconfig.json", "postcss.config.mjs", "package.json", "package-lock.json", "next-env.d.ts"]) {
+  for (const name of ["app", "components", "hooks", "lib", "server", "stores", "styles", "types", "views", "public", "proxy.ts", "next.config.ts", "tsconfig.json", "postcss.config.mjs", "package.json", "package-lock.json", "next-env.d.ts"]) {
     if (existsSync(join(root, name))) await cp(join(root, name), join(copyRoot, name), { recursive: true });
   }
   await symlink(join(root, "node_modules"), join(copyRoot, "node_modules"), "dir");
@@ -101,7 +103,7 @@ before(async () => {
     cwd: copyRoot,
     // The test process uses react-server to load server-only modules; Next's own
     // client compiler must run without that inherited condition or test context.
-    env: { ...process.env, NODE_OPTIONS: "", NODE_TEST_CONTEXT: "", NODE_ENV: "development", DATABASE_URL: connectionString, JWT_SECRET: randomBytes(32).toString("hex"), NEXT_TELEMETRY_DISABLED: "1" },
+    env: { ...process.env, NODE_OPTIONS: "", NODE_TEST_CONTEXT: "", NODE_ENV: "development", DATABASE_URL: connectionString, BILL_TAX_BPS: "500", CSRF_SECRET: randomBytes(32).toString("hex"), JWT_SECRET: randomBytes(32).toString("hex"), NEXT_TELEMETRY_DISABLED: "1" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const appendLog = (chunk: Buffer) => { serverLog = (serverLog + chunk.toString()).slice(-16_000); };
@@ -112,7 +114,12 @@ before(async () => {
   while (Date.now() < deadline && server.exitCode === null) {
     try {
       const response = await fetch(`${baseUrl}/api/auth/me`, { signal: AbortSignal.timeout(5000) });
-      if (response.ok) { ready = true; break; }
+      if (response.ok) {
+        csrfToken = response.headers.getSetCookie().find(value => value.startsWith("csrf_token="))?.split(";")[0].slice("csrf_token=".length) ?? "";
+        assert.ok(csrfToken);
+        ready = true;
+        break;
+      }
     } catch { /* The development server is still compiling. */ }
     await delay(250);
   }
@@ -135,8 +142,7 @@ after(async () => {
 
 test("real login, anonymous protection, and manager-only analytics", async () => {
   const anonymous = await request("/api/bills");
-  assert.equal(anonymous.status, 307);
-  assert.match(anonymous.headers.get("location") ?? "", /\/login/);
+  assert.equal(anonymous.status, 401);
   assert.equal((await request("/api/analytics?range=Today", staffCookie)).status, 403);
   const analytics = await json<AnalyticsData>(await request("/api/analytics?range=Today", managerCookie));
   assert.equal(analytics.source, "payments");
@@ -153,16 +159,23 @@ test("orders move through Kitchen, keep saved prices, and reconcile with Billing
   assert.equal((await request(`/api/orders/${first}`, staffCookie, { status: "cancelled", reason: "Too late" }, "PATCH")).status, 409);
   const [bill] = await bills();
   assert.deepEqual(new Set(bill.orderIds), new Set([first, second]));
-  assert.equal(bill.totalCents, 3000);
-  const payment = { tableNumber: 4, orderIds: bill.orderIds, expectedTotalCents: 3000, guestCount: 2, guestAssignments: {} };
-  const paid = await json<{ bill: Bill }>(await request("/api/bills/payments", staffCookie, payment));
+  assert.equal(bill.totalCents, 3150);
+  assert.equal(bill.taxCents, 150);
+  const payment = { tableNumber: 4, orderIds: bill.orderIds, expectedTotalCents: bill.totalCents, guestCount: 2, guestAssignments: {} };
+  const partial = await json<{ bill: Bill }>(await request("/api/bills/payments", staffCookie, { ...payment, guestNumber: 1, splitMode: "amount", guestAmountsCents: [1000, 2150] }));
+  assert.equal(partial.bill.balanceCents, 2150);
+  const interim = await json<AnalyticsData>(await request("/api/analytics?range=Today", managerCookie));
+  assert.equal(interim.summary.netSales, 0);
+  const paid = await json<{ bill: Bill }>(await request("/api/bills/payments", staffCookie, {
+    ...payment, billId: partial.bill.id, guestNumber: 2,
+  }));
   assert.equal(paid.bill.status, "paid");
   assert.equal((await request("/api/bills/payments", staffCookie, payment)).status, 409);
   assert.equal((await request(`/api/orders/${second}`, staffCookie, { status: "cancelled", reason: "Paid" }, "PATCH")).status, 409);
   await pool.query("UPDATE menu_items SET name = 'Edited dinner', price = 9000 WHERE id = $1", [menuId]);
   const report = await json<AnalyticsData>(await request("/api/analytics?range=Today", managerCookie));
   assert.deepEqual(report.summary, { netSales: 3000, totalOrders: 2, averageTicket: 1500, covers: 2 });
-  assert.deepEqual(report.menuPerformance.bestPerforming, [{ name: "Verification dinner", quantitySold: 3, sales: 3000 }]);
+  assert.deepEqual(report.menuPerformance.bestPerforming, [{ menuItemId: menuId, name: "Verification dinner", quantitySold: 3, sales: 3000 }]);
   const monthly = await json<AnalyticsData>(await request("/api/analytics?range=This+month", managerCookie));
   assert.equal(monthly.summary.netSales, 3000);
   assert.ok(monthly.salesData.length >= 1 && monthly.salesData.length <= 6);
@@ -192,7 +205,11 @@ test("shift creation and attendance use each employee's identity and persist aft
   const today = getRestaurantDate(new Date().toISOString());
   const shift = { staffId, startsAt: `${today}T09:00:00+07:00`, endsAt: `${today}T17:00:00+07:00`, notes: "Verification shift" };
   assert.equal((await request("/api/scheduling/shifts", staffCookie, shift)).status, 403);
-  await json(await request("/api/scheduling/shifts", managerCookie, shift), 201);
+  const created = await json<{ shift: { id: string } }>(await request("/api/scheduling/shifts", managerCookie, shift), 201);
+  const shiftPath = `/api/scheduling/shifts/${created.shift.id}`;
+  assert.equal((await request(shiftPath, staffCookie, shift, "PATCH")).status, 403);
+  assert.equal((await request(shiftPath, staffCookie, undefined, "DELETE")).status, 403);
+  await json(await request(shiftPath, managerCookie, { ...shift, notes: "Edited shift" }, "PATCH"));
   assert.equal((await request("/api/scheduling/shifts", managerCookie, shift)).status, 409);
   const clocked = await json<{ entry: { id: string; staffId: string; clockedOutAt: null } }>(await request("/api/scheduling/attendance", staffCookie, { action: "clock-in" }), 201);
   assert.equal(clocked.entry.staffId, staffId);
@@ -204,9 +221,20 @@ test("shift creation and attendance use each employee's identity and persist aft
   assert.deepEqual(personal.staff.map((person) => person.id), [staffId]);
   assert.deepEqual(personal.shifts.map((entry) => entry.staffId), [staffId]);
   assert.deepEqual(personal.entries.map((entry) => entry.id), [clocked.entry.id]);
+  await json(await request(shiftPath, managerCookie, undefined, "DELETE"));
   const closed = await json<{ entry: { clockedOutAt: string } }>(await request("/api/scheduling/attendance", staffCookie, { action: "clock-out", entryId: clocked.entry.id }));
   assert.ok(Number.isFinite(Date.parse(closed.entry.clockedOutAt)));
   assert.equal((await pool.query("SELECT clocked_out_at FROM staff_time_entries WHERE id = $1", [clocked.entry.id])).rows[0].clocked_out_at.toISOString(), closed.entry.clockedOutAt);
+});
+
+test("a deactivated account with an existing cookie cannot read or settle bills", async () => {
+  await pool.query('UPDATE users SET "isActive" = false WHERE id = $1', [staffId]);
+  try {
+    assert.equal((await request("/api/bills", staffCookie)).status, 401);
+    assert.equal((await request("/api/bills/payments", staffCookie, {})).status, 401);
+  } finally {
+    await pool.query('UPDATE users SET "isActive" = true WHERE id = $1', [staffId]);
+  }
 });
 
 test("changed feature pages compile and return HTML through the actual app router", async () => {
