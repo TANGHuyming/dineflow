@@ -62,6 +62,20 @@ export async function saveInventoryItemApi(input: ItemInput & { id?: string }) {
   return mapApiInventoryItem(data.item);
 }
 
+export async function updateInventoryItemApi(
+  input: ItemInput & { id: string },
+) {
+  const res = await fetch(`/api/inventory-items`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json();
+  if (!res.ok)
+    throw new Error(data.message ?? "Failed to update inventory item");
+  return mapApiInventoryItem(data.item);
+}
+
 export async function deleteInventoryItemApi(id: string): Promise<void> {
   const res = await fetch(`/api/inventory-items?id=${id}`, {
     method: "DELETE",

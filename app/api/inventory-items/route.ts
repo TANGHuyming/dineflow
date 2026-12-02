@@ -158,3 +158,136 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export async function POST(request: Request) {
+  try {
+    if (!(await isAuthenticated())) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const body = await request.json();
+    const { name, unit, onHand, par, lowAt, expires, supplierId } = body;
+
+    const [item] = await db
+      .insert(inventoryItems)
+      .values({
+        name,
+        unit,
+        onHand: Number(onHand),
+        par: Number(par),
+        lowAt: Number(lowAt),
+        expires: expires || null,
+        supplierId,
+      })
+      .returning();
+
+    // Invalidate the cache for inventory items
+    revalidateTag(INVENTORY_CACHE_TAG, { expire: 0 });
+
+    return NextResponse.json({ success: true, item });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to save inventory item",
+      },
+      { status: 500 },
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    if (!(await isAuthenticated())) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const body = await request.json();
+    const { id, name, unit, onHand, par, lowAt, expires, supplierId } = body;
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, message: "Item ID is required" },
+        { status: 400 },
+      );
+    }
+
+    const [item] = await db
+      .update(inventoryItems)
+      .set({
+        name,
+        unit,
+        onHand: Number(onHand),
+        par: Number(par),
+        lowAt: Number(lowAt),
+        expires: expires || null,
+        supplierId,
+      })
+      .where(eq(inventoryItems.id, id))
+      .returning();
+
+    // Invalidate the cache for inventory items
+    revalidateTag(INVENTORY_CACHE_TAG, { expire: 0 });
+
+    return NextResponse.json({ success: true, item });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to update inventory item",
+      },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    if (!(await isAuthenticated())) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, message: "Item ID is required" },
+        { status: 400 },
+      );
+    }
+
+    await db.delete(inventoryItems).where(eq(inventoryItems.id, id));
+
+    // Invalidate the cache for inventory items
+    revalidateTag(INVENTORY_CACHE_TAG, { expire: 0 });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to delete inventory item",
+      },
+      { status: 500 },
+    );
+  }
+}

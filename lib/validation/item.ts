@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { InventoryItem } from "@/types/Inventory";
 
 const MIN_ZERO_MSG = "Enter 0 or more.";
 const PAR_MSG = "Enter a par level above 0.";
@@ -8,6 +7,7 @@ const qty = z.coerce.number({ error: MIN_ZERO_MSG }).min(0, MIN_ZERO_MSG);
 
 // Field rules only. Reuse these in your API route too.
 export const itemFields = {
+  id: z.string().optional(),
   name: z.string().trim().min(1, "Enter an ingredient name."),
   unit: z.string().min(1),
   onHand: qty,
@@ -39,25 +39,13 @@ export const itemBaseSchema = z.object(itemFields).superRefine(checkLowAtVsPar);
 
 // Client-side rules that depend on current store data
 export function createItemSchema({
-  items,
   suppliers,
-  currentId,
 }: {
-  items: InventoryItem[];
   suppliers: { id: string }[];
-  currentId?: InventoryItem["id"];
 }) {
   return z
     .object({
       ...itemFields,
-      name: itemFields.name.refine(
-        (name) =>
-          !items.some(
-            (i) =>
-              i.id !== currentId && i.name.toLowerCase() === name.toLowerCase(),
-          ),
-        "An item with this name already exists.",
-      ),
       supplierId: itemFields.supplierId.refine(
         (id) => suppliers.some((s) => s.id === id),
         "Choose a valid supplier.",

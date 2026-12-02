@@ -9,6 +9,7 @@ import {
 import {
   getInventoryItemsApi,
   saveInventoryItemApi,
+  updateInventoryItemApi,
   deleteInventoryItemApi,
 } from "@/lib/api/inventory";
 import {
@@ -30,6 +31,7 @@ import { MenuItem } from "@/types/Menu";
 jest.mock("@/lib/api/inventory", () => ({
   getInventoryItemsApi: jest.fn(),
   saveInventoryItemApi: jest.fn(),
+  updateInventoryItemApi: jest.fn(),
   deleteInventoryItemApi: jest.fn(),
 }));
 
@@ -55,6 +57,9 @@ const mockedGetInventory = getInventoryItemsApi as jest.MockedFunction<
 >;
 const mockedSaveInventory = saveInventoryItemApi as jest.MockedFunction<
   typeof saveInventoryItemApi
+>;
+const mockedUpdateInventory = updateInventoryItemApi as jest.MockedFunction<
+  typeof updateInventoryItemApi
 >;
 const mockedDeleteInventory = deleteInventoryItemApi as jest.MockedFunction<
   typeof deleteInventoryItemApi
@@ -200,9 +205,8 @@ describe("InventoryContext & Provider", () => {
       const savedItem = { id: "i1", ...input } as InventoryItem;
       const updatedItem = { ...savedItem, onHand: 3 } as InventoryItem; // "low" status
 
-      mockedSaveInventory
-        .mockResolvedValueOnce(savedItem)
-        .mockResolvedValueOnce(updatedItem);
+      mockedSaveInventory.mockResolvedValueOnce(savedItem);
+      mockedUpdateInventory.mockResolvedValueOnce(updatedItem);
       mockedDeleteInventory.mockResolvedValueOnce(undefined as any);
 
       const { result } = renderHook(() => useInventory(), { wrapper });
@@ -225,7 +229,7 @@ describe("InventoryContext & Provider", () => {
       await act(async () => {
         await result.current.updateItem("i1", { ...input, onHand: 3 });
       });
-      expect(mockedSaveInventory).toHaveBeenCalledWith({
+      expect(mockedUpdateInventory).toHaveBeenCalledWith({
         ...input,
         onHand: 3,
         id: "i1",
