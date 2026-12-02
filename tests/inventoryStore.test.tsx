@@ -293,30 +293,61 @@ describe("InventoryContext & Provider", () => {
   });
 
   describe("Menu Item CRUD", () => {
-    test("adds, updates, and removes a menu item", async () => {
-      const menuItem = { id: "m1", name: "Pasta" } as MenuItem;
-      const updatedMenu = { id: "m1", name: "Truffle Pasta" } as MenuItem;
+    test("adds, updates, and removes a menu item including image uploads", async () => {
+      const mockFile = new File(["dummy-image-bytes"], "pasta.png", {
+        type: "image/png",
+      });
+      const updatedFile = new File(["new-image-bytes"], "truffle-pasta.png", {
+        type: "image/png",
+      });
 
-      mockedSaveMenu.mockResolvedValueOnce(menuItem);
+      const menuInput = {
+        id: "m1",
+        name: "Pasta",
+        image: mockFile,
+      } as unknown as MenuItem;
+      const savedMenu = {
+        id: "m1",
+        name: "Pasta",
+        image: "/uploads/pasta.png",
+      } as MenuItem;
+
+      const updatedInput = {
+        id: "m1",
+        name: "Truffle Pasta",
+        image: updatedFile,
+      } as unknown as MenuItem;
+      const updatedMenu = {
+        id: "m1",
+        name: "Truffle Pasta",
+        image: "/uploads/truffle-pasta.png",
+      } as MenuItem;
+
+      mockedSaveMenu.mockResolvedValueOnce(savedMenu);
       mockedUpdateMenu.mockResolvedValueOnce(updatedMenu);
       mockedDeleteMenu.mockResolvedValueOnce(undefined as any);
 
       const { result } = renderHook(() => useInventory(), { wrapper });
 
-      // Add
-      mockedGetMenu.mockResolvedValue(mockMenuResponse([menuItem]));
+      // Add with image file
+      mockedGetMenu.mockResolvedValue(mockMenuResponse([savedMenu]));
       await act(async () => {
-        await result.current.addMenuItem(menuItem);
+        await result.current.addMenuItem(menuInput);
       });
-      expect(result.current.menuItems).toEqual([menuItem]);
+      expect(mockedSaveMenu).toHaveBeenCalledWith(menuInput);
+      expect(result.current.menuItems).toEqual([savedMenu]);
+      expect(result.current.menuItems[0].image).toBe("/uploads/pasta.png");
 
-      // Update
+      // Update with new image file
       mockedGetMenu.mockResolvedValue(mockMenuResponse([updatedMenu]));
       await act(async () => {
-        await result.current.updateMenuItem("m1", updatedMenu);
+        await result.current.updateMenuItem("m1", updatedInput);
       });
-      expect(mockedUpdateMenu).toHaveBeenCalledWith(updatedMenu);
+      expect(mockedUpdateMenu).toHaveBeenCalledWith(updatedInput);
       expect(result.current.menuItems).toEqual([updatedMenu]);
+      expect(result.current.menuItems[0].image).toBe(
+        "/uploads/truffle-pasta.png",
+      );
 
       // Remove
       mockedGetMenu.mockResolvedValue(mockMenuResponse([]));
