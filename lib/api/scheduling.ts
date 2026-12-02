@@ -44,9 +44,9 @@ export async function getScheduleApi(
   return data;
 }
 
-export async function createShiftApi(input: ShiftInput): Promise<Shift> {
-  const response = await fetch("/api/scheduling/shifts", {
-    method: "POST",
+export async function saveShiftApi(input: ShiftInput, id?: string): Promise<Shift> {
+  const response = await fetch(id ? `/api/scheduling/shifts/${encodeURIComponent(id)}` : "/api/scheduling/shifts", {
+    method: id ? "PATCH" : "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
@@ -55,6 +55,11 @@ export async function createShiftApi(input: ShiftInput): Promise<Shift> {
     throw new Error("Could not save shift.");
   }
   return data.shift;
+}
+
+export async function deleteShiftApi(id: string) {
+  const response = await fetch(`/api/scheduling/shifts/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await readResponse(response, "Could not delete shift.");
 }
 
 export async function recordAttendanceApi(

@@ -14,7 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  createShiftApi,
+  saveShiftApi,
+  deleteShiftApi,
   getScheduleApi,
   recordAttendanceApi,
 } from "@/lib/api/scheduling";
@@ -61,6 +62,7 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
   const [editor, setEditor] = useState<{
     staffId: string;
     date: string;
+    shift?: Shift;
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [attendanceSavingId, setAttendanceSavingId] = useState<string | null>(
@@ -114,7 +116,7 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
       .map((role) => role.name.toLowerCase());
   }, [allRoles, staff]);
 
-  const getRoleName = (roleId: string) => {
+  const getRoleName = (roleId: string | null) => {
     const role = allRoles?.find((role) => role.id === roleId) || {
       name: "staff",
     };
@@ -163,15 +165,27 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
   async function handleSave(shift: Shift) {
     setSaving(true);
     try {
-      const saved = await createShiftApi({
+      const saved = await saveShiftApi({
         staffId: shift.staffId,
         startsAt: shift.startsAt,
         endsAt: shift.endsAt,
         notes: shift.notes,
-      });
+      }, editor?.shift?.id);
       setEditor(null);
-      setNotice("Shift added.");
+      setNotice(editor?.shift ? "Shift updated." : "Shift added.");
       setWeekStart(getWeekStart(getRestaurantDate(saved.startsAt)));
+      setRefreshCount((count) => count + 1);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setSaving(true);
+    try {
+      await deleteShiftApi(id);
+      setEditor(null);
+      setNotice("Shift deleted.");
       setRefreshCount((count) => count + 1);
     } finally {
       setSaving(false);
@@ -441,8 +455,11 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
                                 );
                                 const endDate = getRestaurantDate(shift.endsAt);
                                 const times = `${formatRestaurantTime(shift.startsAt)} – ${formatRestaurantTime(shift.endsAt)}`;
+                                const ShiftCard = canManageSchedule ? "button" : "div";
                                 return (
-                                  <div
+                                  <ShiftCard
+                                    disabled={canManageSchedule ? busy : undefined}
+                                    onClick={canManageSchedule ? () => setEditor({ staffId: person.id, date, shift }) : undefined}
                                     key={shift.id}
                                     aria-label={`${person.name}'s shift, ${formatScheduleDate(startDate)} ${times}, ending ${formatScheduleDate(endDate)}`}
                                     title={shift.notes || undefined}
@@ -462,7 +479,7 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
                                         · ends {formatScheduleDate(endDate)}
                                       </span>
                                     )}
-                                  </div>
+                                  </ShiftCard>
                                 );
                               })}
                             </div>
@@ -507,19 +524,20 @@ export default function SchedulingView({ initialNow }: { initialNow: string }) {
           className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
         >
           <DialogHeader>
-            <DialogTitle>Add shift</DialogTitle>
+            <DialogTitle>{editor?.shift ? "Edit shift" : "Add shift"}</DialogTitle>
             <DialogDescription>
               All shift dates and times are in Asia/Phnom_Penh (UTC+07:00).
             </DialogDescription>
           </DialogHeader>
           {editor && (
             <ShiftForm
-              shift={null}
+              shift={editor.shift ?? null}
               defaultStaffId={editor.staffId}
               defaultDate={editor.date}
               staff={activeStaff}
               shifts={shifts}
               onSave={handleSave}
+              onDelete={handleDelete}
               onCancel={() => setEditor(null)}
             />
           )}
