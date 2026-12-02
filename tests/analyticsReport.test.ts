@@ -25,8 +25,8 @@ describe("analytics from paid receipts", () => {
     expect(report.summary).toEqual({ netSales: 6000, totalOrders: 3, averageTicket: 2000, covers: 4 });
     expect(report.previousSummary?.netSales).toBe(1000);
     expect(report.salesData).toHaveLength(24);
-    expect(report.salesData[0]).toEqual({ label: "12 AM", sales: 2000 });
-    expect(report.salesData[23]).toEqual({ label: "11 PM", sales: 4000 });
+    expect(report.salesData[0]).toMatchObject({ label: "12 AM", sales: 2000 });
+    expect(report.salesData[23]).toMatchObject({ label: "11 PM", sales: 4000 });
     expect(report.salesData.reduce((sum, point) => sum + point.sales, 0)).toBe(6000);
     expect(report.menuPerformance.bestPerforming).toEqual([{ name: "Saved dinner", quantitySold: 2, sales: 6000 }]);
   });
@@ -52,7 +52,7 @@ describe("analytics from paid receipts", () => {
       receipt("2026-10-22T16:59:59.999Z", 4000),
       receipt("2026-10-22T17:00:00.000Z", 9000),
     ], query.range, query.selection, query.comparison);
-    expect(report.salesData).toEqual([
+    expect(report.salesData).toMatchObject([
       { label: "Oct 1–4", sales: 1000 },
       { label: "Oct 5–11", sales: 2000 },
       { label: "Oct 12–18", sales: 3000 },
@@ -63,8 +63,8 @@ describe("analytics from paid receipts", () => {
     expect(report.salesData.reduce((sum, point) => sum + point.sales, 0)).toBe(report.summary.netSales);
     const csv = createAnalyticsCsv(report, "sales-breakdown").content;
     expect(csv.split("\r\n").filter(Boolean)).toHaveLength(5);
-    expect(csv).toContain('"Oct 1–4","10"');
-    expect(csv).toContain('"Oct 19–22","40"');
+    expect(csv).toContain('"2026-10-01","2026-10-04","","10.00"');
+    expect(csv).toContain('"2026-10-19","2026-10-22","","40.00"');
   });
 
   test("shows one monthly bucket on the first day rather than hourly buckets", () => {
@@ -72,7 +72,7 @@ describe("analytics from paid receipts", () => {
     const report = createPaidAnalyticsReport([
       receipt("2026-10-01T05:00:00Z", 1000),
     ], query.range, query.selection, query.comparison);
-    expect(report.salesData).toEqual([{ label: "Oct 1", sales: 1000 }]);
+    expect(report.salesData).toMatchObject([{ label: "Oct 1", sales: 1000 }]);
   });
 
   test.each([
@@ -83,7 +83,7 @@ describe("analytics from paid receipts", () => {
   ])("keeps zero-sales weeks and clips month boundaries through $date", ({ date, labels }) => {
     const query = resolveAnalyticsRequest(new URLSearchParams("range=This month"), date);
     const empty = createPaidAnalyticsReport([], query.range, query.selection, query.comparison);
-    expect(empty.salesData).toEqual(labels.map((label) => ({ label, sales: 0 })));
+    expect(empty.salesData).toMatchObject(labels.map((label) => ({ label, sales: 0 })));
     const report = createPaidAnalyticsReport([
       receipt(`${query.selection.startDate}T05:00:00Z`, 1000),
       receipt(`${date}T05:00:00Z`, 2000),
@@ -99,7 +99,7 @@ describe("analytics from paid receipts", () => {
     const report = createPaidAnalyticsReport([
       receipt("2026-10-22T05:00:00Z", 3000),
     ], query.range, query.selection, query.comparison);
-    expect(report.salesData).toEqual([
+    expect(report.salesData).toMatchObject([
       { label: "Oct 19", sales: 0 },
       { label: "Oct 20", sales: 0 },
       { label: "Oct 21", sales: 0 },
@@ -121,7 +121,7 @@ describe("analytics from paid receipts", () => {
     const report = createPaidAnalyticsReport([receipt("2026-10-22T05:00:00Z", 1250)], "Today", selection, comparison);
     const csv = createAnalyticsCsv(report, "summary");
     expect(csv.filename).toBe("dineflow-summary-today-2026-10-22-to-2026-10-22.csv");
-    expect(csv.content).toContain('"Net sales","12.5","USD"');
+    expect(csv.content).toContain('"Net sales","12.50","USD"');
     expect(csv.content).toContain('"Recorded payments"');
     expect(csv.content).not.toContain("Demo data");
   });
@@ -155,4 +155,18 @@ test("ranks by units before revenue and keeps independent top and bottom lists",
   const report = createPaidAnalyticsReport([sale], "Today", selection, comparison);
   expect(report.menuPerformance.bestPerforming.map(item => item.name)).toEqual(["Soup", "Rice", "Fish"]);
   expect(report.menuPerformance.needAttention.map(item => item.name)).toEqual(["Fish", "Rice", "Soup"]);
+});
+
+test("exports consistent period columns, spreadsheet-safe text, ranks, hours and zero currency", () => {
+  const report = createPaidAnalyticsReport([], "Today", selection, comparison, [{ id: "tea", name: 'Tea, "iced"' }]);
+  report.attendance = [{ staffId: "employee-1", name: "=A1", entries: 2, openEntries: 1, workedSeconds: 5400 }];
+  const expected = '"Report start date","Report end date (inclusive)","Timezone","Range","Comparison start date","Comparison end date (inclusive)","Source"';
+  for (const section of ["summary", "sales-breakdown", "menu-performance", "attendance"] as const) {
+    const csv = createAnalyticsCsv(report, section).content;
+    expect(csv.startsWith("\uFEFF" + expected)).toBe(true);
+    expect(csv.split("\r\n")[1]).toContain('"2026-10-22","2026-10-22","Asia/Phnom_Penh"');
+  }
+  expect(createAnalyticsCsv(report, "menu-performance").content).toContain('"Worst selling","1","Tea, ""iced""","0","0.00"');
+  expect(createAnalyticsCsv(report, "attendance").content).toContain('"employee-1","\'=A1","2","1","1.50"');
+  expect(createAnalyticsCsv(report, "sales-breakdown").content).toContain('"2026-10-22","2026-10-22","23:00","0.00"');
 });

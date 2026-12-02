@@ -212,6 +212,8 @@ function getWeeklySales(days: AnalyticsDailyRecord[]) {
     const start = formatter.format(new Date(`${week.startDate}T00:00:00Z`));
     const end = new Date(`${week.endDate}T00:00:00Z`);
     return {
+      startDate: week.startDate,
+      endDate: week.endDate,
       label: week.startDate === week.endDate
         ? start
         : `${start}–${end.getUTCDate()}`,
@@ -292,8 +294,11 @@ export function createAnalyticsReport(
       range === "This month"
         ? getWeeklySales(days)
         : days.length === 1 && days[0].hourlySales.length > 0
-          ? days[0].hourlySales.map((point) => ({ ...point }))
+          ? days[0].hourlySales.map((point, hour) => ({
+              ...point, startDate: days[0].date, endDate: days[0].date, localHour: `${String(hour).padStart(2, "0")}:00`,
+            }))
           : days.map((day) => ({
+              startDate: day.date, endDate: day.date,
               label: dayFormatter.format(new Date(`${day.date}T00:00:00Z`)),
               sales: getDaySales(day),
             })),

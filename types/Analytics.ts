@@ -16,7 +16,8 @@ export type AnalyticsPeriod = {
 export type AnalyticsExportSection =
   | "summary"
   | "sales-breakdown"
-  | "menu-performance";
+  | "menu-performance"
+  | "attendance";
 
 export type AnalyticsSummary = {
   netSales: number;
@@ -62,7 +63,7 @@ export type AnalyticsData = {
   comparisonPeriod: AnalyticsPeriod | null;
   summary: AnalyticsSummary;
   previousSummary: AnalyticsSummary | null;
-  salesData: SalesDataPoint[];
+  salesData: (SalesDataPoint & AnalyticsDateSelection & { localHour?: string })[];
   menuPerformance: {
     bestPerforming: MenuItemPerformance[];
     needAttention: MenuItemPerformance[];

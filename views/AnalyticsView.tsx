@@ -34,6 +34,7 @@ const rangeOptions: AnalyticsDateRange[] = [
 ];
 const exportOptions: { value: AnalyticsExportSection; label: string }[] = [
   { value: "summary", label: "Summary" },
+  { value: "attendance", label: "Staff attendance" },
   { value: "sales-breakdown", label: "Sales breakdown" },
   { value: "menu-performance", label: "Menu performance" },
 ];

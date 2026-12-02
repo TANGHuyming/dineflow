@@ -52,7 +52,7 @@ export async function getAnalyticsApi(
       validNumber(person.entries) && validNumber(person.openEntries) &&
       typeof person.workedSeconds === "number" && Number.isFinite(person.workedSeconds) && person.workedSeconds >= 0) ||
     !Array.isArray(data.salesData) ||
-    !data.salesData.every((point: Record<string, unknown> | null) => point && typeof point.label === "string" && validNumber(point.sales)) ||
+    !data.salesData.every((point: Record<string, unknown> | null) => point && typeof point.label === "string" && typeof point.startDate === "string" && typeof point.endDate === "string" && validNumber(point.sales)) ||
     !Array.isArray(data.menuPerformance?.bestPerforming) ||
     !Array.isArray(data.menuPerformance?.needAttention) ||
     !data.menuPerformance.bestPerforming.every(validMenuItem) ||
