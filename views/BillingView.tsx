@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { getBillsApi, recordBillPaymentApi } from "@/lib/api/bills";
-import { getGuestBills, splitBillEvenly } from "@/lib/billing";
+import { BillingAccessError, getBillsApi, recordBillPaymentApi } from "@/lib/api/bills";
+import { getGuestBills, guestAmounts } from "@/lib/billing";
 import { cn, money } from "@/lib/utils";
 import type { Bill, BillItem, RecordBillPaymentInput } from "@/types/Bill";
 import BillingSkeleton from "@/components/BillingSkeleton";
@@ -34,7 +34,7 @@ function BillDetails({
   busy: boolean;
   onPay: (input: RecordBillPaymentInput) => Promise<void>;
 }) {
-  const [splitMode, setSplitMode] = useState<"even" | "guest">("even");
+  const [splitMode, setSplitMode] = useState<"even" | "guest">(bill.splitMode ?? "even");
   const [guestCountInput, setGuestCountInput] = useState(
     String(bill.guestCount),
   );
@@ -43,6 +43,7 @@ function BillDetails({
       Object.fromEntries(bill.items.map((item) => [item.id, item.guestNumber])),
   );
   const isPaid = bill.status === "paid";
+  const started = Boolean(bill.guestChecks);
   const guestCount = Number(guestCountInput);
   const validGuests =
     Number.isInteger(guestCount) && guestCount >= 1 && guestCount <= 100;
@@ -60,9 +61,8 @@ function BillDetails({
   try {
     if (!validGuests)
       throw new RangeError("Enter a guest count between 1 and 100.");
-    if (splitMode === "even")
-      shares = splitBillEvenly(bill.totalCents, guestCount);
-    else guestBills = getGuestBills(preview);
+    shares = guestAmounts(preview, splitMode);
+    if (splitMode === "guest") guestBills = getGuestBills(preview);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     splitError = error.message;
@@ -120,7 +120,7 @@ function BillDetails({
             min="1"
             max="100"
             step="1"
-            disabled={busy || isPaid}
+            disabled={busy || isPaid || started}
             value={guestCountInput}
             onChange={(event) => setGuestCountInput(event.target.value)}
             className="h-10 w-24 rounded-lg border bg-background px-3"
@@ -131,7 +131,7 @@ function BillDetails({
             type="button"
             variant={splitMode === "even" ? "default" : "outline"}
             aria-pressed={splitMode === "even"}
-            disabled={busy}
+            disabled={busy || started}
             onClick={() => setSplitMode("even")}
           >
             Evenly
@@ -140,7 +140,7 @@ function BillDetails({
             type="button"
             variant={splitMode === "guest" ? "default" : "outline"}
             aria-pressed={splitMode === "guest"}
-            disabled={busy}
+            disabled={busy || started}
             onClick={() => setSplitMode("guest")}
           >
             By guest
@@ -149,7 +149,7 @@ function BillDetails({
       </div>
 
       {splitMode === "guest" && validGuests && !isPaid && (
-        <fieldset disabled={busy} className="space-y-3 rounded-lg border p-4">
+        <fieldset disabled={busy || started} className="space-y-3 rounded-lg border p-4">
           <legend className="px-1 text-sm font-medium">
             Assign items to guests
           </legend>
@@ -224,32 +224,45 @@ function BillDetails({
         </div>
       )}
       <footer className="space-y-4 border-t pt-4">
+        <p className="flex justify-between"><span>Subtotal before tax</span><span>{money.format((bill.totalCents - (bill.taxCents ?? 0)) / 100)}</span></p>
+        <p className="flex justify-between"><span>Tax</span><span>{money.format((bill.taxCents ?? 0) / 100)}</span></p>
         <p className="flex justify-between text-lg font-semibold">
           <span>Total</span>
           <span>{money.format(bill.totalCents / 100)}</span>
         </p>
-        {splitMode === "even" && !splitError && (
+        {!splitError && (
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>
               Split {guestCount} {guestCount === 1 ? "way" : "ways"}
             </p>
             {shares.map((amount, index) => (
-              <p key={index} className="flex justify-between">
+              <div key={index} className="flex items-center justify-between gap-2">
                 <span>Guest {index + 1}</span>
                 <span>{money.format(amount / 100)}</span>
-              </p>
+                {!isPaid && amount > 0 && (
+                  <Button type="button" variant="outline"
+                    disabled={busy || Boolean(bill.guestChecks?.[index]?.paidAt)}
+                    onClick={() => void onPay({
+                      tableNumber: bill.tableNumber, orderIds: bill.orderIds, expectedTotalCents: bill.totalCents,
+                      guestCount, guestAssignments: paymentAssignments, splitMode, guestNumber: index + 1,
+                      billId: started ? bill.id : undefined,
+                    })}>
+                    {bill.guestChecks?.[index]?.paidAt ? "Paid" : `Pay guest ${index + 1}`}
+                  </Button>
+                )}
+              </div>
             ))}
           </div>
         )}
         <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">
-            {isPaid
+            {started && !isPaid ? `Balance due ${money.format((bill.balanceCents ?? 0) / 100)}` : isPaid
               ? "Full payment recorded."
               : "Mark as paid once the full payment has been received."}
           </p>
           <Button
             type="button"
-            disabled={isPaid || busy || !validGuests || bill.items.length === 0}
+            disabled={isPaid || started || busy || !validGuests || bill.items.length === 0}
             onClick={() =>
               void onPay({
                 tableNumber: bill.tableNumber,
@@ -281,6 +294,7 @@ export default function BillingView() {
     try {
       setBills(await getBillsApi());
     } catch (err) {
+      if (err instanceof BillingAccessError) setBills([]);
       setError(err instanceof Error ? err.message : "Could not load bills");
     } finally {
       setLoading(false);
@@ -305,13 +319,14 @@ export default function BillingView() {
         paid,
         ...current.filter(
           (candidate) =>
-            candidate.id !== `table-${input.tableNumber}` &&
+            candidate.id !== (input.billId ?? `table-${input.tableNumber}`) &&
             candidate.id !== paid.id,
         ),
       ]);
       setSelectedBillId(paid.id);
-      setFilter("paid");
+      setFilter(paid.status);
     } catch (err) {
+      if (err instanceof BillingAccessError) setBills([]);
       setError(err instanceof Error ? err.message : "Could not record payment");
     } finally {
       setSaving(false);

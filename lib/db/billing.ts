@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
-import { combineUnpaidOrders, getBillTotalCents } from "@/lib/billing";
+import { billAmounts, combineUnpaidOrders, guestAmounts } from "@/lib/billing";
 import { db } from "@/lib/db/index";
 import {
   billPaymentOrders,
@@ -22,6 +22,14 @@ export class BillingError extends Error {
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function taxRateBps() {
+  const rate = Number(process.env.BILL_TAX_BPS ?? 500);
+  if (!Number.isInteger(rate) || rate < 0 || rate > 10_000) {
+    throw new RangeError("BILL_TAX_BPS must be between 0 and 10000.");
+  }
+  return rate;
+}
 
 export function parsePaymentInput(body: unknown): RecordBillPaymentInput {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -58,6 +66,12 @@ export function parsePaymentInput(body: unknown): RecordBillPaymentInput {
   ) {
     throw new BillingError("Invalid table, orders, total, or guest count", 400);
   }
+  const { guestNumber, splitMode, billId } = input;
+  if (
+    (guestNumber !== undefined && (typeof guestNumber !== "number" || !Number.isInteger(guestNumber) || guestNumber < 1 || guestNumber > guestCount)) ||
+    (splitMode !== undefined && splitMode !== "even" && splitMode !== "guest") ||
+    (billId !== undefined && (typeof billId !== "string" || !uuidPattern.test(billId) || guestNumber === undefined))
+  ) throw new BillingError("Invalid guest payment.", 400);
   const assignments: Record<string, number | null> = {};
   for (const [id, guest] of Object.entries(guestAssignments)) {
     if (
@@ -78,6 +92,7 @@ export function parsePaymentInput(body: unknown): RecordBillPaymentInput {
     guestCount,
     orderIds,
     guestAssignments: assignments,
+    billId, guestNumber, splitMode,
   };
 }
 
@@ -90,6 +105,7 @@ export async function listBills(): Promise<Bill[]> {
           tableNumber: orders.tableNumber,
           createdAt: orders.createdAt,
           id: orderItems.id,
+          menuItemId: orderItems.menuItemId,
           name: menuItems.name,
           quantity: orderItems.quantity,
           unitPriceCents: orderItems.price,
@@ -128,6 +144,7 @@ export async function listBills(): Promise<Bill[]> {
         }
         order.items.push({
           id: line.id,
+          menuItemId: line.menuItemId,
           name: line.name ?? "Unknown menu item",
           quantity: line.quantity,
           unitPriceCents: line.unitPriceCents,
@@ -140,6 +157,7 @@ export async function listBills(): Promise<Bill[]> {
       const openBills = combineUnpaidOrders(
         [...byOrder.values()],
         new Map(tables.map((table) => [table.number, table.guests])),
+        taxRateBps(),
       );
 
       const paidRows = await tx
@@ -154,17 +172,7 @@ export async function listBills(): Promise<Bill[]> {
       for (const { payment, orderId } of paidRows) {
         let bill = paidBills.get(payment.id);
         if (!bill) {
-          bill = {
-            id: payment.id,
-            orderIds: [],
-            tableNumber: payment.tableNumber,
-            guestCount: payment.guestCount,
-            totalCents: payment.totalCents,
-            items: payment.items,
-            status: "paid",
-            createdAt: payment.paidAt.toISOString(),
-            paidAt: payment.paidAt.toISOString(),
-          };
+          bill = savedBill(payment, []);
           paidBills.set(payment.id, bill);
         }
         bill.orderIds.push(orderId);
@@ -175,10 +183,50 @@ export async function listBills(): Promise<Bill[]> {
   );
 }
 
+function savedBill(payment: typeof billPayments.$inferSelect, orderIds: string[]): Bill {
+  const paidAt = payment.paidAt.toISOString();
+  return {
+    id: payment.id, orderIds, tableNumber: payment.tableNumber, guestCount: payment.guestCount,
+    items: payment.items, totalCents: payment.totalCents, taxCents: payment.taxCents,
+    guestChecks: payment.guestChecks, splitMode: payment.splitMode, balanceCents: payment.balanceCents,
+    status: payment.balanceCents === 0 ? "paid" : "unpaid",
+    createdAt: paidAt, paidAt: payment.balanceCents === 0 ? paidAt : null,
+  };
+}
+
+function takeGuestPayment(bill: Bill, guestNumber: number) {
+  const checks = bill.guestChecks ?? guestAmounts(bill, bill.splitMode ?? "even").map((amountCents, index) => ({
+    guestNumber: index + 1, amountCents, paidAt: null,
+  }));
+  const check = checks.find(entry => entry.guestNumber === guestNumber);
+  if (!check || check.paidAt || !check.amountCents) throw new BillingError("This guest has no outstanding payment.", 409);
+  const guestChecks = checks.map(entry => entry === check ? { ...entry, paidAt: new Date().toISOString() } : entry);
+  return { guestChecks, balanceCents: guestChecks.reduce((sum, entry) => sum + (entry.paidAt ? 0 : entry.amountCents), 0) };
+}
+
 export async function recordBillPayment(
   input: RecordBillPaymentInput,
 ): Promise<Bill> {
   return db.transaction(async (tx) => {
+    if (input.billId) {
+      const [payment] = await tx.select().from(billPayments)
+        .where(eq(billPayments.id, input.billId)).for("update");
+      if (!payment || !payment.balanceCents || payment.tableNumber !== input.tableNumber ||
+          payment.totalCents !== input.expectedTotalCents || payment.guestCount !== input.guestCount) {
+        throw new BillingError("This bill changed. Refresh and try again.", 409);
+      }
+      const links = await tx.select({ id: billPaymentOrders.orderId }).from(billPaymentOrders)
+        .where(eq(billPaymentOrders.paymentId, payment.id));
+      const ids = links.map(link => link.id);
+      if (ids.length !== input.orderIds.length || !ids.every(id => input.orderIds.includes(id))) {
+        throw new BillingError("Order selection changed.", 409);
+      }
+      const next = takeGuestPayment(savedBill(payment, ids), input.guestNumber!);
+      const [updated] = await tx.update(billPayments)
+        .set({ ...next, paidAt: next.balanceCents ? payment.paidAt : new Date() })
+        .where(eq(billPayments.id, payment.id)).returning();
+      return savedBill(updated, ids);
+    }
     // Serialize payments for these orders before checking which remain unpaid.
     const tableOrders = await tx
       .select()
@@ -215,6 +263,7 @@ export async function recordBillPayment(
     const lines = await tx
       .select({
         id: orderItems.id,
+          menuItemId: orderItems.menuItemId,
         name: menuItems.name,
         orderId: orderItems.orderId,
         quantity: orderItems.quantity,
@@ -236,23 +285,36 @@ export async function recordBillPayment(
     }
     const items: BillItem[] = lines.map((line) => ({
       id: line.id,
+          menuItemId: line.menuItemId,
       name: line.name ?? "Unknown menu item",
       quantity: line.quantity,
       unitPriceCents: line.unitPriceCents,
       guestNumber: input.guestAssignments[line.id] ?? null,
     }));
-    const totalCents = getBillTotalCents(items);
+    const { totalCents, taxCents } = billAmounts(items, taxRateBps());
     if (totalCents !== input.expectedTotalCents) {
       throw new BillingError(
         "The bill total changed. Refresh the bill and try again.",
         409,
       );
     }
+    const splitMode = input.splitMode ?? "even";
+    const bill: Bill = {
+      id: "", orderIds: input.orderIds, tableNumber: input.tableNumber, guestCount: input.guestCount,
+      items, totalCents, taxCents, splitMode, status: "unpaid", paidAt: null, createdAt: new Date().toISOString(),
+    };
+    let settlement;
+    try {
+      settlement = input.guestNumber ? takeGuestPayment(bill, input.guestNumber) : { balanceCents: 0, guestChecks: null };
+    } catch (cause) {
+      if (cause instanceof RangeError) throw new BillingError(cause.message, 400);
+      throw cause;
+    }
     const [payment] = await tx
       .insert(billPayments)
       .values({
         tableNumber: input.tableNumber,
-        totalCents,
+        totalCents, taxCents, splitMode, ...settlement,
         guestCount: input.guestCount,
         items,
       })
@@ -264,16 +326,6 @@ export async function recordBillPayment(
       })),
     );
 
-    return {
-      id: payment.id,
-      orderIds: input.orderIds,
-      tableNumber: payment.tableNumber,
-      guestCount: payment.guestCount,
-      items: payment.items,
-      totalCents: payment.totalCents,
-      status: "paid",
-      createdAt: payment.paidAt.toISOString(),
-      paidAt: payment.paidAt.toISOString(),
-    };
+    return savedBill(payment, input.orderIds);
   });
 }

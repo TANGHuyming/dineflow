@@ -28,6 +28,7 @@ export function combineUnpaidOrders(
     items: BillItem[];
   }[],
   guestCounts: Map<number, number> = new Map(),
+  taxRateBps = 0,
 ): Bill[] {
   const bills = new Map<number, Bill>();
   for (const order of orders) {
@@ -52,7 +53,7 @@ export function combineUnpaidOrders(
     if (order.createdAt < bill.createdAt) bill.createdAt = order.createdAt;
   }
   return [...bills.values()]
-    .map((bill) => ({ ...bill, totalCents: getBillTotalCents(bill.items) }))
+    .map((bill) => ({ ...bill, ...billAmounts(bill.items, taxRateBps) }))
     .sort((a, b) => a.tableNumber - b.tableNumber);
 }
 
@@ -97,5 +98,33 @@ export function getGuestBills(bill: Bill) {
     const items = bill.items.filter((item) => item.guestNumber === guestNumber);
 
     return { guestNumber, items, totalCents: getBillTotalCents(items) };
+  });
+}
+
+// Basis points keep rate and rounding arithmetic in integer cents.
+export function billAmounts(items: BillItem[], taxRateBps: number) {
+  const subtotal = getBillTotalCents(items);
+  const taxCents = Math.round(subtotal * taxRateBps / 10_000);
+  const totalCents = subtotal + taxCents;
+  if (!Number.isSafeInteger(totalCents) || totalCents > 2147483647) {
+    throw new RangeError("The bill total is too large.");
+  }
+  return { taxCents, totalCents, balanceCents: totalCents };
+}
+
+export function guestAmounts(bill: Bill, mode: "even" | "guest") {
+  if (mode === "even") return splitBillEvenly(bill.totalCents, bill.guestCount);
+  const subtotals = getGuestBills(bill).map(guest => guest.totalCents);
+  const subtotal = getBillTotalCents(bill.items);
+  const tax = bill.totalCents - subtotal;
+  let cumulativeSubtotal = 0;
+  let allocatedTax = 0;
+  return subtotals.map(amount => {
+    cumulativeSubtotal += amount;
+    // Allocate the rounded bill tax cumulatively so every cent is accounted for.
+    const cumulativeTax = subtotal ? Math.round(cumulativeSubtotal / subtotal * tax) : 0;
+    const share = amount + cumulativeTax - allocatedTax;
+    allocatedTax = cumulativeTax;
+    return share;
   });
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { isAuthenticated } from "@/lib/auth/jwt";
+import { getActiveUser } from "@/lib/auth/active-user";
 import {
   BillingError,
   parsePaymentInput,
@@ -11,12 +11,13 @@ import { ANALYTICS_CACHE_TAG } from "@/app/api/analytics/route";
 
 export async function POST(request: Request) {
   try {
-    if (!(await isAuthenticated())) {
+    if (!(await getActiveUser())) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const input = parsePaymentInput(await request.json().catch(() => null));
     const bill = await recordBillPayment(input);
 
+    revalidateTag("orders", { expire: 0 });
     revalidateTag(BILLING_CACHE_TAG, { expire: 0 });
     revalidateTag(ANALYTICS_CACHE_TAG, { expire: 0 });
 

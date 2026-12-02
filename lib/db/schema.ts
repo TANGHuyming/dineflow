@@ -16,7 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { BillItem } from "@/types/Bill";
+import type { BillItem, GuestCheck } from "@/types/Bill";
 import type { OrderInventoryDeduction } from "@/types/Order";
 
 const timestamps = {
@@ -247,6 +247,10 @@ export const billPayments = pgTable("bill_payments", {
   id: uuid().primaryKey().defaultRandom(),
   tableNumber: integer("table_number").notNull(),
   totalCents: integer("total_cents").notNull(),
+  taxCents: integer("tax_cents").notNull().default(0),
+  balanceCents: integer("balance_cents").notNull().default(0),
+  guestChecks: jsonb("guest_checks").$type<GuestCheck[]>(),
+  splitMode: text("split_mode").$type<"even" | "guest">().notNull().default("even"),
   guestCount: integer("guest_count").notNull(),
   items: jsonb("items").$type<BillItem[]>().notNull(),
   paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),

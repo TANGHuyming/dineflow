@@ -289,6 +289,7 @@ export async function POST(request: Request) {
     });
 
     // Revalidate server cache immediately after transaction commits
+    revalidateTag("billing", { expire: 0 });
     revalidateTag(ORDERS_CACHE_TAG, { expire: 0 });
     revalidateTag(INVENTORY_CACHE_TAG, { expire: 0 });
     // revalidateTag("notifications");

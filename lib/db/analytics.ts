@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, gte, lt, or } from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/index";
 import { billPaymentOrders, billPayments } from "@/lib/db/schema";
 import { addAnalyticsDays, createPaidAnalyticsReport } from "@/lib/analytics";
@@ -21,13 +21,13 @@ export async function getSavedAnalytics(
   const receipts = await db.select({
     id: billPayments.id,
     paidAt: billPayments.paidAt,
-    totalCents: billPayments.totalCents,
+    totalCents: sql<number>`${billPayments.totalCents} - ${billPayments.taxCents}`,
     guestCount: billPayments.guestCount,
     items: billPayments.items,
     orderCount: count(billPaymentOrders.orderId),
   }).from(billPayments)
     .leftJoin(billPaymentOrders, eq(billPaymentOrders.paymentId, billPayments.id))
-    .where(or(paidDuring(selection), paidDuring(comparison)))
+    .where(and(eq(billPayments.balanceCents, 0), or(paidDuring(selection), paidDuring(comparison))))
     .groupBy(billPayments.id)
     .orderBy(asc(billPayments.paidAt), asc(billPayments.id));
   return createPaidAnalyticsReport(

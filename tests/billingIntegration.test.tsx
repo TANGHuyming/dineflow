@@ -155,3 +155,24 @@ test("lets staff assign lines to guests before previewing a guest split", async 
     "$30.03",
   );
 });
+
+test("collects one guest share and shows the remaining balance after refresh", async () => {
+  let bill = openBill;
+  mockFetch.mockImplementation(async (_url, options) => {
+    if (options?.method === "POST") {
+      expect(JSON.parse(String(options.body))).toMatchObject({ guestNumber: 1, splitMode: "even" });
+      bill = { ...openBill, id: "split-check", balanceCents: 1501, guestChecks: [
+        { guestNumber: 1, amountCents: 1502, paidAt: "2026-12-02T10:00:00Z" },
+        { guestNumber: 2, amountCents: 1501, paidAt: null },
+      ] };
+      return response({ bill });
+    }
+    return response({ bills: [bill] });
+  });
+  render(<BillingView />);
+  fireEvent.click(await screen.findByRole("button", { name: "Pay guest 1" }));
+  await screen.findByText("Balance due $15.01");
+  fireEvent.click(screen.getByRole("button", { name: "Refresh bills" }));
+  expect(await screen.findByRole("button", { name: "Pay guest 2" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Paid" })).toBeDisabled();
+});

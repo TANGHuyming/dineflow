@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import { Pool } from "pg";
 import type { Bill, RecordBillPaymentInput } from "@/types/Bill";
 
@@ -28,6 +28,9 @@ before(async () => {
       readFileSync(join("drizzle", directory, "migration.sql"), "utf8"),
     );
   }
+  // Route handlers normally receive Next's cache context from the HTTP server.
+  mock.method(require("next/cache"), "revalidateTag", () => {});
+  process.env.BILL_TAX_BPS = "0";
   process.env.DATABASE_URL = connectionString;
   billing = await import("@/lib/db/billing");
   orderApi = await import("@/app/api/orders/route");
@@ -225,5 +228,32 @@ test("a failed inventory write rolls back the complete order", async () => {
     await pool.query(
       "DROP TRIGGER reject_test_inventory ON inventory_items; DROP FUNCTION reject_test_inventory()",
     );
+  }
+});
+
+test("guest payments freeze tax and shares, survive reload, and reject duplicate settlement", async () => {
+  process.env.BILL_TAX_BPS = "500";
+  try {
+    await submitOrder(4, 2);
+    const [open] = await billing.listBills();
+    assert.equal(open.taxCents, 100);
+    assert.equal(open.totalCents, 2102);
+    const input = { ...paymentInput(open), guestNumber: 1 };
+    const partial = await billing.recordBillPayment(input);
+    assert.equal(partial.status, "unpaid");
+    assert.equal(partial.balanceCents, 1051);
+    const [reloaded] = await billing.listBills();
+    assert.deepEqual(reloaded.guestChecks, partial.guestChecks);
+    await assert.rejects(billing.recordBillPayment(input), { status: 409 });
+    await assert.rejects(billing.recordBillPayment({ ...input, billId: partial.id }), { status: 409 });
+    const concurrent = await Promise.allSettled([1, 2].map(() =>
+      billing.recordBillPayment({ ...input, billId: partial.id, guestNumber: 2 })));
+    assert.equal(concurrent.filter(result => result.status === "fulfilled").length, 1);
+    const [closed] = await billing.listBills();
+    assert.equal(closed.balanceCents, 0);
+    assert.equal(closed.status, "paid");
+    assert.equal(closed.guestChecks?.filter(check => check.paidAt).length, 2);
+  } finally {
+    process.env.BILL_TAX_BPS = "0";
   }
 });
