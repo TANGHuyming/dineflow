@@ -237,6 +237,7 @@ export function createAnalyticsReport(
   selection: AnalyticsDateSelection,
   comparison = getPreviousAnalyticsDates(selection),
   source: AnalyticsData["source"] = "demo",
+  catalog: { id: string; name: string }[] = [],
 ): AnalyticsData {
   const error = getAnalyticsDateError(selection);
   if (error) throw new RangeError(error);
@@ -251,18 +252,25 @@ export function createAnalyticsReport(
   const items = new Map<string, MenuItemPerformance>();
   for (const day of days) {
     for (const item of day.menuItems) {
-      const current = items.get(item.name) ?? {
-        name: item.name,
+      const key = item.menuItemId ?? item.name;
+      const current = items.get(key) ?? {
+        ...item,
         quantitySold: 0,
         sales: 0,
       };
       current.sales += item.sales;
       current.quantitySold += item.quantitySold;
-      items.set(item.name, current);
+      items.set(key, current);
+    }
+  }
+  for (const item of catalog) {
+    if (!items.has(item.id)) {
+      items.set(item.id, { menuItemId: item.id, name: item.name, sales: 0, quantitySold: 0 });
     }
   }
   const ranked = [...items.values()].sort(
-    (a, b) => b.sales - a.sales || a.name.localeCompare(b.name),
+    (a, b) => b.quantitySold - a.quantitySold || b.sales - a.sales ||
+      a.name.localeCompare(b.name) || (a.menuItemId ?? "").localeCompare(b.menuItemId ?? ""),
   );
   const dayFormatter = new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
@@ -272,6 +280,7 @@ export function createAnalyticsReport(
 
   return {
     source,
+    attendance: [],
     range,
     period: toPeriod(selection),
     comparisonPeriod: hasComparison ? toPeriod(comparison) : null,
@@ -290,7 +299,7 @@ export function createAnalyticsReport(
             })),
     menuPerformance: {
       bestPerforming: ranked.slice(0, 3),
-      needAttention: ranked.slice(3).slice(-3).reverse(),
+      needAttention: ranked.slice(-3).reverse(),
     },
   };
 }
@@ -300,6 +309,7 @@ export function createPaidAnalyticsReport(
   range: AnalyticsDateRange,
   selection: AnalyticsDateSelection,
   comparison: AnalyticsDateSelection,
+  catalog: { id: string; name: string }[] = [],
 ): AnalyticsData {
   const error =
     getAnalyticsDateError(selection) ?? getAnalyticsDateError(comparison);
@@ -333,9 +343,9 @@ export function createPaidAnalyticsReport(
     const hour = Number(hourFormatter.format(new Date(receipt.paidAt)));
     day.hourlySales[hour].sales += receipt.totalCents;
     for (const item of receipt.items) {
-      let performance = day.menuItems.find((entry) => entry.name === item.name);
+      let performance = day.menuItems.find((entry) => (entry.menuItemId ?? entry.name) === (item.menuItemId ?? item.name));
       if (!performance) {
-        performance = { name: item.name, quantitySold: 0, sales: 0 };
+        performance = { menuItemId: item.menuItemId, name: item.name, quantitySold: 0, sales: 0 };
         day.menuItems.push(performance);
       }
       performance.quantitySold += item.quantity;
@@ -343,6 +353,6 @@ export function createPaidAnalyticsReport(
     }
   }
   return createAnalyticsReport(
-    [...records.values()], range, selection, comparison, "payments",
+    [...records.values()], range, selection, comparison, "payments", catalog,
   );
 }

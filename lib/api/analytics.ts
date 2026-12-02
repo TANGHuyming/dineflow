@@ -46,6 +46,11 @@ export async function getAnalyticsApi(
     !validPeriod(data.period) || !validSummary(data.summary) ||
     !(data.previousSummary === null || validSummary(data.previousSummary)) ||
     !(data.comparisonPeriod === null || validPeriod(data.comparisonPeriod)) ||
+    !Array.isArray(data.attendance) ||
+    !data.attendance.every((person: Record<string, unknown> | null) => person &&
+      typeof person.staffId === "string" && typeof person.name === "string" &&
+      validNumber(person.entries) && validNumber(person.openEntries) &&
+      typeof person.workedSeconds === "number" && Number.isFinite(person.workedSeconds) && person.workedSeconds >= 0) ||
     !Array.isArray(data.salesData) ||
     !data.salesData.every((point: Record<string, unknown> | null) => point && typeof point.label === "string" && validNumber(point.sales)) ||
     !Array.isArray(data.menuPerformance?.bestPerforming) ||

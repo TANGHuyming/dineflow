@@ -31,6 +31,7 @@ export type SalesDataPoint = {
 };
 
 export type MenuItemPerformance = {
+  menuItemId?: string;
   name: string;
   sales: number;
   quantitySold: number;
@@ -45,7 +46,16 @@ export type AnalyticsDailyRecord = {
   hourlySales: SalesDataPoint[];
 };
 
+export type AttendanceSummary = {
+  staffId: string;
+  name: string;
+  entries: number;
+  openEntries: number;
+  workedSeconds: number;
+};
+
 export type AnalyticsData = {
+  attendance: AttendanceSummary[];
   source: "payments" | "demo";
   range: AnalyticsDateRange;
   period: AnalyticsPeriod;
@@ -65,6 +75,7 @@ export type AnalyticsReceipt = {
   guestCount: number;
   orderCount: number;
   items: {
+    menuItemId?: string;
     name: string;
     quantity: number;
     unitPriceCents: number;

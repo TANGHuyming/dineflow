@@ -344,6 +344,24 @@ export default function AnalyticsView({ initialNow }: { initialNow: string }) {
               menuPerformance={analyticsData.menuPerformance}
             />
           </div>
+          <section className="space-y-3 rounded-xl border bg-card p-5" aria-labelledby="attendance-heading">
+            <h2 id="attendance-heading" className="text-lg font-semibold">Staff attendance</h2>
+            <p className="text-sm text-muted-foreground">Worked hours include completed clock entries within the selected dates. Open entries are shown separately.</p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm tabular-nums">
+                <thead><tr>{["Employee", "Attendance entries", "Open entries", "Worked hours"].map(label =>
+                  <th key={label} scope="col" className="border-b p-2">{label}</th>)}</tr></thead>
+                <tbody>{analyticsData.attendance.map(person => (
+                  <tr key={person.staffId}>
+                    <th scope="row" className="p-2 font-medium">{person.name}</th>
+                    <td className="p-2">{person.entries}</td><td className="p-2">{person.openEntries}</td>
+                    <td className="p-2">{(person.workedSeconds / 3600).toFixed(2)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            {!analyticsData.attendance.length && <p>No staff for this period.</p>}
+          </section>
         </>
       )}
     </section>

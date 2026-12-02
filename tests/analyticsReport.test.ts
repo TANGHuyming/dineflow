@@ -144,3 +144,15 @@ test("resolves presets from the current restaurant date and uses inclusive custo
   expect(resolveAnalyticsRequest(new URLSearchParams("range=Custom&startDate=2026-10-20&endDate=2026-10-22"), "2026-10-22").comparison)
     .toEqual({ startDate: "2026-10-17", endDate: "2026-10-19" });
 });
+
+test("ranks by units before revenue and keeps independent top and bottom lists", () => {
+  const sale = receipt("2026-10-22T05:00:00Z", 1300);
+  sale.items = [
+    { name: "Rice", quantity: 4, unitPriceCents: 50 },
+    { name: "Fish", quantity: 1, unitPriceCents: 900 },
+    { name: "Soup", quantity: 4, unitPriceCents: 100 },
+  ];
+  const report = createPaidAnalyticsReport([sale], "Today", selection, comparison);
+  expect(report.menuPerformance.bestPerforming.map(item => item.name)).toEqual(["Soup", "Rice", "Fish"]);
+  expect(report.menuPerformance.needAttention.map(item => item.name)).toEqual(["Fish", "Rice", "Soup"]);
+});
