@@ -14,6 +14,7 @@ import { MenuItem } from "@/types/Menu";
 import {
   getInventoryItemsApi,
   saveInventoryItemApi,
+  updateInventoryItemApi,
   deleteInventoryItemApi,
   type InventoryQueryParams,
 } from "@/lib/api/inventory";
@@ -259,7 +260,7 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
   const updateItem = useCallback(
     async (id: string, input: ItemInput) => {
       try {
-        const updated = await saveInventoryItemApi({ ...input, id });
+        const updated = await updateInventoryItemApi({ ...input, id });
         await Promise.all([
           loadItemsPage(lastItemsQuery.current),
           refreshLookups(),

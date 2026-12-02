@@ -27,7 +27,7 @@ export default function ItemFormComponent({
   item: InventoryItem | null;
   onSubmit: (input: ItemInput) => void;
 }) {
-  const { items, suppliers } = useInventory();
+  const { suppliers } = useInventory();
 
   const quantityFields = [
     { key: "onHand", label: "On hand" },
@@ -57,9 +57,7 @@ export default function ItemFormComponent({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const result = createItemSchema({
-      items,
       suppliers,
-      currentId: item?.id,
     }).safeParse(form);
 
     if (!result.success) {
