@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/index";
 import {
   staffShifts,
@@ -19,7 +19,7 @@ import type { ScheduleData, Shift, TimeEntry } from "@/types/Scheduling";
 export class SchedulingError extends Error {
   constructor(
     message: string,
-    public status: 400 | 403 | 409 = 400,
+    public status: 400 | 403 | 404 | 409 = 400,
   ) {
     super(message);
     this.name = "SchedulingError";
@@ -38,7 +38,7 @@ export async function getStaffSchedule(
     .limit(1);
   const roleName = userRole?.name ?? "";
 
-  if (roleName !== "Manager" && roleName !== "Owner") {
+  if (!["Manager", "Owner", "Staff"].includes(roleName)) {
     throw new SchedulingError(
       "You do not have permission to view the schedule.",
       403,
@@ -248,7 +248,19 @@ export async function recordStaffAttendance(
   });
 }
 
-export async function createStaffShift(input: unknown): Promise<Shift> {
+export function createStaffShift(input: unknown) {
+  return saveStaffShift(input);
+}
+
+export async function deleteStaffShift(id: string) {
+  if (!isUuid(id)) throw new SchedulingError("Invalid shift ID.");
+  const [removed] = await db.delete(staffShifts).where(eq(staffShifts.id, id)).returning({ id: staffShifts.id });
+  if (!removed) throw new SchedulingError("Shift no longer exists.", 404);
+  return removed;
+}
+
+export async function saveStaffShift(input: unknown, id?: string): Promise<Shift> {
+  if (id !== undefined && !isUuid(id)) throw new SchedulingError("Invalid shift ID.");
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new SchedulingError("A shift is required.");
   }
@@ -295,6 +307,7 @@ export async function createStaffShift(input: unknown): Promise<Shift> {
       .where(
         and(
           eq(staffShifts.staffId, staffId),
+          id ? ne(staffShifts.id, id) : undefined,
           lt(staffShifts.startsAt, endsAt),
           gt(staffShifts.endsAt, startsAt),
         ),
@@ -307,10 +320,11 @@ export async function createStaffShift(input: unknown): Promise<Shift> {
       );
     }
 
-    const [shift] = await tx
-      .insert(staffShifts)
-      .values({ staffId, startsAt, endsAt, notes })
-      .returning();
+    const values = { staffId, startsAt, endsAt, notes };
+    const [shift] = id
+      ? await tx.update(staffShifts).set(values).where(eq(staffShifts.id, id)).returning()
+      : await tx.insert(staffShifts).values(values).returning();
+    if (!shift) throw new SchedulingError("Shift no longer exists.", 404);
     return {
       id: shift.id,
       staffId: shift.staffId,

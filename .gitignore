@@ -47,6 +47,7 @@ next-env.d.ts
 
 #documentation
 /docs
+/handout.md
 
 # local previews and scratch files
 /work/

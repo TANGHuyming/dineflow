@@ -1,8 +1,10 @@
 import type { Bill, RecordBillPaymentInput } from "@/types/Bill";
 
+export class BillingAccessError extends Error {}
+
 async function readResponse(response: Response) {
-  if (response.redirected)
-    throw new Error("Please sign in again to use Billing.");
+  if (response.redirected || response.status === 401 || response.status === 403)
+    throw new BillingAccessError("Please sign in again to use Billing.");
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message ?? "Could not load billing data");

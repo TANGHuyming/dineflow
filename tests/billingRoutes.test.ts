@@ -2,10 +2,10 @@
 import { beforeEach, expect, jest, test } from "@jest/globals";
 import { GET } from "@/app/api/bills/route";
 import { POST } from "@/app/api/bills/payments/route";
-import { isAuthenticated } from "@/lib/auth/jwt";
+import { getActiveUser } from "@/lib/auth/active-user";
 import * as billing from "@/lib/db/billing";
 
-jest.mock("@/lib/auth/jwt", () => ({ isAuthenticated: jest.fn() }));
+jest.mock("@/lib/auth/active-user", () => ({ getActiveUser: jest.fn() }));
 jest.mock("@/lib/db/index", () => ({ db: {} }));
 const record = jest.spyOn(billing, "recordBillPayment");
 const list = jest.spyOn(billing, "listBills");
@@ -25,12 +25,12 @@ function request(body: unknown) {
 }
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(isAuthenticated).mockResolvedValue(true);
+  jest.mocked(getActiveUser).mockResolvedValue({ id: "active", isActive: true, role: "Staff" });
   list.mockResolvedValue([]);
 });
 
 test("requires authentication for bill reads and payment records", async () => {
-  jest.mocked(isAuthenticated).mockResolvedValue(false);
+  jest.mocked(getActiveUser).mockResolvedValue(null);
   expect((await GET()).status).toBe(401);
   expect((await POST(request(input))).status).toBe(401);
   expect(list).not.toHaveBeenCalled();

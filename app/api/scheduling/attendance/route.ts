@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     const entry = await recordStaffAttendance({ ...body, staffId: user.id });
 
     // Revalidate the scheduling cache so that the updated attendance is reflected in subsequent requests
+    revalidateTag("analytics", { expire: 0 });
     revalidateTag(SCHEDULING_CACHE_TAG, { expire: 0 });
 
     return NextResponse.json(

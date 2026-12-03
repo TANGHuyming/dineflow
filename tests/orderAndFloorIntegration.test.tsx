@@ -30,6 +30,8 @@ function POSComponent() {
     menu,
     loadData: loadMenuAndOrders,
     tickets,
+    draftNotes,
+    setDraftNote,
     setTickets,
     sendOrderToKitchen,
   } = useOrder();
@@ -58,7 +60,11 @@ function POSComponent() {
         Add Item to Table 1
       </button>
 
-      <button onClick={() => sendOrderToKitchen(1)}>
+      {[1, 2].map(table => (
+        <input key={table} aria-label={`Table ${table} note`} value={draftNotes[table] ?? ""}
+          onChange={event => setDraftNote(table, event.target.value)} />
+      ))}
+      <button onClick={() => sendOrderToKitchen(1).catch(() => {})}>
         Send Table 1 to Kitchen
       </button>
       <span data-testid="ticket-status">
@@ -91,10 +97,6 @@ describe("Order and Floor Integration", () => {
       menu: [{ id: "item-1", name: "Burger", price: 10, category: "Mains" }],
       orders: [],
     } as any);
-    mockedCreateOrder.mockResolvedValueOnce({
-      success: true,
-      orderId: "ord-99",
-    } as any);
 
     render(
       <FloorProvider>
@@ -116,14 +118,26 @@ describe("Order and Floor Integration", () => {
     fireEvent.click(screen.getByText("Add Item to Table 1"));
     expect(screen.getByTestId("ticket-status")).toHaveTextContent("Ordered: 2");
 
+    const firstNote = screen.getByLabelText("Table 1 note");
+    const secondNote = screen.getByLabelText("Table 2 note");
+    fireEvent.change(firstNote, { target: { value: " No onions " } });
+    fireEvent.change(secondNote, { target: { value: "Extra ice" } });
+    mockedCreateOrder.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({ success: true });
+    fireEvent.click(screen.getByText("Send Table 1 to Kitchen"));
+    await waitFor(() => expect(mockedCreateOrder).toHaveBeenCalledTimes(1));
+    expect(firstNote).toHaveValue(" No onions ");
+
     // Send order to kitchen
     fireEvent.click(screen.getByText("Send Table 1 to Kitchen"));
     await waitFor(() => {
       expect(mockedCreateOrder).toHaveBeenCalledWith({
         tableNumber: 1,
+        notes: "No onions",
         items: [{ menuItemId: "item-1", quantity: 2, price: 10 }],
       });
       expect(screen.getByTestId("ticket-status")).toHaveTextContent("Empty");
+      expect(firstNote).toHaveValue("");
+      expect(secondNote).toHaveValue("Extra ice");
     });
   });
 });

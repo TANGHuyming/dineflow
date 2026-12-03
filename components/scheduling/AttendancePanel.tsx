@@ -87,7 +87,7 @@ export default function AttendancePanel({
                 <div>
                   <p className="text-sm font-medium">{person.name}</p>
                   <p className="text-xs text-muted-foreground capitalize">
-                    {person.role}
+                    {person.isActive === false ? "Inactive" : "Active"}
                     {person.isActive === false && " · Inactive"}
                   </p>
                 </div>

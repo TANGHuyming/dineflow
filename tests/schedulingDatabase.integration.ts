@@ -38,6 +38,7 @@ before(async () => {
       readFileSync(join("drizzle", directory, "migration.sql"), "utf8"),
     );
   }
+  await pool.query("INSERT INTO roles (name) VALUES ('Staff'), ('Manager'), ('Owner')");
   process.env.DATABASE_URL = connectionString;
   scheduling = await import("@/lib/db/scheduling");
   appDb = await import("@/lib/db/index");
@@ -262,13 +263,29 @@ test("rejects invalid attendance actions, IDs, and employees without writing ent
   assert.equal((await pool.query("SELECT * FROM staff_time_entries")).rowCount, 0);
 });
 
+async function roleId(name: string) {
+  return (await pool.query("SELECT id FROM roles WHERE lower(name) = $1", [name])).rows[0].id as string;
+}
+
+test("shift edits exclude themselves, reject conflicts, and delete only the chosen shift", async () => {
+  const shift = await scheduling.createStaffShift(input);
+  const updated = await scheduling.saveStaffShift({ ...input, notes: "Updated" }, shift.id);
+  assert.equal(updated.id, shift.id);
+  assert.equal(updated.notes, "Updated");
+  await scheduling.createStaffShift({ ...input, staffId: secondStaffId });
+  await assert.rejects(scheduling.saveStaffShift({ ...input, staffId: secondStaffId }, shift.id), /already has a shift/);
+  await scheduling.deleteStaffShift(shift.id);
+  await assert.rejects(scheduling.deleteStaffShift(shift.id), /no longer exists/);
+  assert.equal((await pool.query("SELECT * FROM staff_shifts")).rowCount, 1);
+});
+
 test("staff scheduling reads include only that employee's profile, shifts, and attendance", async () => {
   const ownShift = await scheduling.createStaffShift(input);
   await scheduling.createStaffShift({ ...input, staffId: secondStaffId });
   const ownEntry = await scheduling.recordStaffAttendance({ staffId, action: "clock-in" });
   await scheduling.recordStaffAttendance({ staffId: secondStaffId, action: "clock-in" });
 
-  const personal = await scheduling.getStaffSchedule("2026-10-19", { id: staffId, role: "staff" });
+  const personal = await scheduling.getStaffSchedule("2026-10-19", { id: staffId, roleId: await roleId("staff") });
   assert.equal(personal.currentUserId, staffId);
   assert.equal(personal.canManageSchedule, false);
   assert.deepEqual(personal.staff.map((person) => person.id), [staffId]);
@@ -283,7 +300,7 @@ test("managers and owners retain the full team schedule and attendance view", as
   await scheduling.recordStaffAttendance({ staffId: secondStaffId, action: "clock-in" });
 
   for (const role of ["manager", "owner"] as const) {
-    const team = await scheduling.getStaffSchedule("2026-10-19", { id: secondStaffId, role });
+    const team = await scheduling.getStaffSchedule("2026-10-19", { id: secondStaffId, roleId: await roleId(role) });
     assert.equal(team.currentUserId, secondStaffId);
     assert.equal(team.canManageSchedule, true);
     assert.equal(team.staff.length, 3);
@@ -295,7 +312,7 @@ test("managers and owners retain the full team schedule and attendance view", as
 test("rejects invalid week ranges before loading schedule data", async () => {
   for (const week of ["2026-10-22", "invalid", "2026-02-30"]) {
     await assert.rejects(
-      scheduling.getStaffSchedule(week, { id: staffId, role: "staff" }),
+      scheduling.getStaffSchedule(week, { id: staffId, roleId: await roleId("staff") }),
       (error: unknown) => error instanceof scheduling.SchedulingError && error.status === 400,
     );
   }

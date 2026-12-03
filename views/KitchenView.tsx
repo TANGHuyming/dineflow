@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useOrder } from "@/stores/OrderStore";
-import type { KitchenTicket } from "@/types/KitchenTicket";
+import { KITCHEN_STATIONS, type KitchenTicket } from "@/types/KitchenTicket";
 import CancelOrderDialog from "@/components/kitchen/CancelOrderDialog";
 import KitchenSkeleton from "@/components/kitchen/KitchenSkeleton";
 
@@ -33,6 +33,7 @@ const columns = [
   },
 ] as const;
 
+const POLL_INTERVAL_MS = 5_000;
 const OVERDUE_SECONDS = 8 * 60;
 
 function elapsedSeconds(createdAt: string, now: number | null) {
@@ -56,6 +57,7 @@ export default function KitchenView() {
     loading,
     error,
   } = useOrder();
+  const [refreshCount, setRefreshCount] = useState(0);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancellingTicket, setCancellingTicket] =
@@ -65,9 +67,20 @@ export default function KitchenView() {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void loadData(), 0);
-    return () => window.clearTimeout(initialLoad);
-  }, [loadData]);
+    const controller = new AbortController();
+    let timeout: number;
+    async function refresh(background: boolean) {
+      await loadData({ background, signal: controller.signal });
+      if (!controller.signal.aborted) {
+        timeout = window.setTimeout(() => void refresh(true), POLL_INTERVAL_MS);
+      }
+    }
+    timeout = window.setTimeout(() => void refresh(false), 0);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [loadData, refreshCount]);
 
   useEffect(() => {
     const updateClock = () => setNow(Date.now());
@@ -136,7 +149,7 @@ export default function KitchenView() {
           disabled={savingId !== null}
           onClick={() => {
             setActionError(null);
-            void loadData();
+            setRefreshCount(count => count + 1);
           }}
         >
           Refresh orders
@@ -209,11 +222,6 @@ export default function KitchenView() {
                           >
                             Table {ticket.tableNumber}
                           </h3>
-                          {ticket.station && (
-                            <p className="text-sm text-muted-foreground dark:text-[#687b87]">
-                              {ticket.station}
-                            </p>
-                          )}
                         </div>
 
                         <span
@@ -232,16 +240,23 @@ export default function KitchenView() {
                         </span>
                       </header>
 
-                      <ul className="space-y-1.5 text-base leading-relaxed">
-                        {ticket.items.map((item) => (
-                          <li key={item.id}>
-                            {item.quantity}× {item.name}
-                          </li>
-                        ))}
-                      </ul>
+                      {KITCHEN_STATIONS.map((station) => {
+                        const items = ticket.items.filter((item) => item.station === station);
+                        if (items.length === 0) return null;
+                        return (
+                          <div key={station}>
+                            <h4 className="mb-1 text-sm font-medium text-muted-foreground">{station}</h4>
+                            <ul aria-label={station} className="space-y-1.5 text-base leading-relaxed">
+                              {items.map((item) => (
+                                <li key={item.id}>{item.quantity}× {item.name}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })}
 
                       {ticket.notes && (
-                        <p className="text-sm text-muted-foreground dark:text-[#9eb0ba]">
+                        <p className="whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground dark:text-[#9eb0ba]">
                           Notes: {ticket.notes}
                         </p>
                       )}

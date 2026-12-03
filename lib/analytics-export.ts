@@ -28,34 +28,24 @@ export function createAnalyticsCsv(
     salesData,
     menuPerformance,
   } = data;
-  const dollars = (cents: number) => cents / 100;
-
+  const dollars = (cents: number) => (cents / 100).toFixed(2);
+  const { startDate, endDate } = getAnalyticsPeriodDates(period);
+  const comparisonDates = comparisonPeriod && getAnalyticsPeriodDates(comparisonPeriod);
   const contextHeaders = [
-    "Range",
-    "Start",
-    "End (exclusive)",
-    "Timezone",
-    "Source",
-    "Comparison available",
-    "Comparison start",
-    "Comparison end (exclusive)",
+    "Report start date", "Report end date (inclusive)", "Timezone", "Range",
+    "Comparison start date", "Comparison end date (inclusive)", "Source",
   ];
   const context = [
-    range,
-    period.startAt,
-    period.endAt,
-    period.timezone,
+    startDate, endDate, period.timezone, range,
+    comparisonDates?.startDate ?? "", comparisonDates?.endDate ?? "",
     data.source === "payments" ? "Recorded payments" : "Demo data",
-    comparisonPeriod ? "Yes" : "No",
-    comparisonPeriod?.startAt ?? "",
-    comparisonPeriod?.endAt ?? "",
   ];
   let headers: string[];
   let rows: CsvCell[][];
 
   switch (section) {
     case "summary":
-      headers = ["Metric", "Value", "Unit", "Previous value"];
+      headers = ["Metric", "Current value", "Unit", "Comparison value"];
       rows = [
         [
           "Net sales",
@@ -79,18 +69,26 @@ export function createAnalyticsCsv(
       ];
       break;
     case "sales-breakdown":
-      headers = ["Period", "Sales (USD)"];
-      rows = salesData.map((point) => [point.label, dollars(point.sales)]);
+      headers = ["Bucket start date", "Bucket end date (inclusive)", "Local hour", "Net sales (USD)"];
+      rows = salesData.map((point) => [point.startDate, point.endDate, point.localHour ?? "", dollars(point.sales)]);
+      break;
+    case "attendance":
+      headers = ["Employee ID", "Employee", "Attendance entries", "Open entries", "Worked hours"];
+      rows = data.attendance.map(person => [
+        person.staffId, person.name, person.entries, person.openEntries,
+        (person.workedSeconds / 3600).toFixed(2),
+      ]);
       break;
     case "menu-performance": {
-      headers = ["Ranking", "Item", "Quantity sold", "Revenue (USD)"];
+      headers = ["Ranking", "Rank", "Menu item", "Units sold", "Revenue (USD)"];
       rows = [];
       const menuSections = getMenuPerformanceSections(menuPerformance);
 
       for (const menuSection of menuSections) {
-        for (const item of menuSection.items) {
+        for (const [index, item] of menuSection.items.entries()) {
           rows.push([
             menuSection.title,
+            index + 1,
             item.name,
             item.quantitySold,
             dollars(item.sales),
@@ -102,13 +100,12 @@ export function createAnalyticsCsv(
   }
 
   const csv = [
-    [...headers, ...contextHeaders],
-    ...rows.map((row) => [...row, ...context]),
+    [...contextHeaders, ...headers],
+    ...rows.map((row) => [...context, ...row]),
   ]
     .map((row) => row.map(escapeCsvCell).join(","))
     .join("\r\n");
   const rangeName = range.toLowerCase().replaceAll(" ", "-");
-  const { startDate, endDate } = getAnalyticsPeriodDates(period);
 
   return {
     content: "\uFEFF" + csv + "\r\n",

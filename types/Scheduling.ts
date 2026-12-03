@@ -1,7 +1,7 @@
 export type StaffMember = {
   id: string;
   name: string;
-  roleId: string;
+  roleId: string | null;
   isActive?: boolean;
 };
 

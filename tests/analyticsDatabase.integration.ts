@@ -74,7 +74,7 @@ test("counts a combined receipt once and excludes unpaid, served-unpaid, and can
   await order(1, 7, "cancelled");
   const bill = (await billing.listBills()).find((candidate) => candidate.tableNumber === 4)!;
   const paid = await billing.recordBillPayment({
-    tableNumber: 4, orderIds: bill.orderIds, expectedTotalCents: 3003,
+    tableNumber: 4, orderIds: bill.orderIds, expectedTotalCents: bill.totalCents,
     guestCount: 2, guestAssignments: {},
   });
   await pool.query("UPDATE bill_payments SET paid_at = '2026-10-22T05:00:00Z' WHERE id = $1", [paid.id]);
@@ -82,7 +82,7 @@ test("counts a combined receipt once and excludes unpaid, served-unpaid, and can
   await pool.query("UPDATE floor_tables SET guests = 4 WHERE number = 4");
   const report = await analytics.getSavedAnalytics("Today", selection, comparison);
   assert.deepEqual(report.summary, { netSales: 3003, totalOrders: 2, averageTicket: 1502, covers: 2 });
-  assert.deepEqual(report.menuPerformance.bestPerforming, [{ name: "Saved dinner", quantitySold: 3, sales: 3003 }]);
+  assert.deepEqual(report.menuPerformance.bestPerforming, [{ menuItemId: menuId, name: "Saved dinner", quantitySold: 3, sales: 3003 }]);
   assert.equal(report.salesData.reduce((sum, point) => sum + point.sales, 0), 3003);
 });
 
@@ -109,4 +109,27 @@ test("custom periods preserve empty days and compare only the preceding dates", 
   assert.deepEqual(report.salesData.map((point) => point.sales), [0, 3000, 0]);
   assert.equal(report.summary.netSales, 3000);
   assert.equal(report.previousSummary?.netSales, 1000);
+});
+
+test("clips completed attendance to the restaurant day and keeps open entries separate", async () => {
+  const person = (await pool.query(`INSERT INTO users(name,email,"passwordHash")
+    VALUES ('Night worker','night@test.invalid','unused') RETURNING id`)).rows[0].id;
+  await pool.query(`INSERT INTO staff_time_entries(staff_id,clocked_in_at,clocked_out_at) VALUES
+    ($1,'2026-10-21T22:00:00+07','2026-10-22T02:00:00+07'),
+    ($1,'2026-10-22T23:00:00+07','2026-10-23T02:00:00+07'),
+    ($1,'2026-10-22T23:59:00+07',NULL)`, [person]);
+  const report = await analytics.getSavedAnalytics("Today", selection, comparison);
+  assert.deepEqual(report.attendance.find(row => row.staffId === person), {
+    staffId: person, name: "Night worker", entries: 3, openEntries: 1, workedSeconds: 10800,
+  });
+});
+
+test("includes an unsold catalog item even when its name matches a sold item", async () => {
+  const unsold = (await pool.query("INSERT INTO menu_items(name,price) VALUES ('Saved dinner',400) RETURNING id")).rows[0].id;
+  await receipt("2026-10-22T08:00:00Z", 500);
+  const report = await analytics.getSavedAnalytics("Today", selection, comparison);
+  assert.equal(report.menuPerformance.bestPerforming[0].menuItemId, menuId);
+  assert.deepEqual(report.menuPerformance.needAttention[0], {
+    menuItemId: unsold, name: "Saved dinner", quantitySold: 0, sales: 0,
+  });
 });

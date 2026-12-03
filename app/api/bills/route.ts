@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
-import { isAuthenticated } from "@/lib/auth/jwt";
+import { getActiveUser } from "@/lib/auth/active-user";
 import { listBills } from "@/lib/db/billing";
 
 export const BILLING_CACHE_TAG = "billing";
@@ -13,7 +13,7 @@ const getCachedBills = unstable_cache(
 
 export async function GET() {
   try {
-    if (!(await isAuthenticated())) {
+    if (!(await getActiveUser())) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     return NextResponse.json(
