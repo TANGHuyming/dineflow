@@ -1,170 +1,265 @@
 # DineFlow
 
-DineFlow is a restaurant operations dashboard. It gives a restaurant one place to manage:
+DineFlow is a restaurant operations dashboard built with **Next.js 16** and **TypeScript**.
+It centralizes core restaurant workflows:
 
-- customer orders and the kitchen queue;
-- tables, table locations, and table status;
-- reservations and seating;
-- menu items, ingredients, suppliers, and stock levels;
-- staff schedules and clock-in/clock-out records;
-- staff accounts and roles; and
-- bills and payment information.
+- order entry and kitchen queue
+- floor plan and table status
+- reservations
+- billing and payment tracking
+- inventory and supplier management
+- staff scheduling and attendance
+- role-based user management
+- notifications and analytics
 
-It is a **Next.js 16** application written in **TypeScript**. It uses **PostgreSQL** for saved data and **Drizzle ORM** to read and write that data.
+This repository is intended for local development.
 
-> This repository is a development project, not a hosted restaurant product. The instructions below are for running it on your own computer.
+## Tech stack
 
-## What you need
+- **Framework:** Next.js 16 (App Router)
+- **Language:** TypeScript
+- **Database:** PostgreSQL
+- **ORM:** Drizzle ORM
+- **Auth:** JWT via HTTP-only cookie
+- **UI:** React 19 + Tailwind CSS 4
+- **Tests:** Jest + targeted Node integration suites
 
-Install these before starting:
+## Requirements
 
-1. **Node.js 20.9 or newer**. Next.js 16 requires a current Node.js release.
-2. **npm**, which is included with Node.js.
-3. **PostgreSQL** running on your computer or on a network you can reach.
-4. **Git**, if you are cloning the repository.
+Install before setup:
 
-You can check Node and npm with:
+1. Node.js 20.9+
+2. npm
+3. PostgreSQL
+4. Git (if cloning)
 
 ```bash
 node --version
 npm --version
 ```
 
-## Run DineFlow locally
+## Local setup tutorial
 
-Follow these steps in order.
-
-### 1. Get the code
+### 1) Clone and install dependencies
 
 ```bash
 git clone <repository-url>
 cd dineflow
-```
-
-If you already have the repository, just open a terminal in its folder.
-
-### 2. Install the JavaScript packages
-
-```bash
 npm install
 ```
 
-### 3. Create a PostgreSQL database
-
-Create an empty PostgreSQL database named `dineflow`. For example, from `psql`:
-
-```sql
-CREATE DATABASE dineflow;
-```
-
-You may choose another database name. The name in the connection string in the next step must match it.
-
-### 4. Create the environment file
-
-Copy `.env.example` to a new file named `.env`:
-
-```bash
-copy .env.example .env
-```
-
-On macOS or Linux, use:
+### 2) Configure environment variables
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and replace the values with real local values:
+Edit `.env`:
 
 ```env
-DATABASE_URL="postgresql://DB_USER:DB_PASSWORD@localhost:5432/dineflow"
-JWT_SECRET="replace-this-with-a-long-random-secret"
+DATABASE_URL="postgresql://username:password@localhost:5432/dineflow"
+JWT_SECRET="replace-with-a-long-random-secret"
+CORS_ALLOWED_ORIGINS="http://localhost:3000"
+CSRF_SECRET="replace-with-another-long-random-secret"
+RATE_LIMITING_ENABLED="false"
+NODE_ENV="development"
+BILL_TAX_BPS="500"
 ```
 
-What these settings mean:
+### 3) Create database and apply migrations
 
-- `DATABASE_URL` tells DineFlow where PostgreSQL is located.
-- `JWT_SECRET` is used to sign login cookies. Use a long, private value. Never commit `.env` to Git.
-
-The checked-in `.env.example` is only a template. Replace its `DATABASE_URL` value completely; do not leave the placeholder text in it.
-
-### 5. Create the database tables
-
-The repository contains a Drizzle migration in `drizzle/`. Apply it with:
+Create a PostgreSQL database (example: `dineflow`), then run:
 
 ```bash
 npx drizzle-kit migrate
 ```
 
-Run this whenever the project contains a new migration that your database does not have yet.
-
-### 6. Add sample restaurant data
-
-Run the seed script:
+### 4) Seed sample data
 
 ```bash
 npm run db:seed
 ```
 
-This creates sample users, menu items, ingredients, suppliers, tables, and reservations. The seed script is intended for development data. Do not use it as a production data migration.
-
-### 7. Start the development server
+### 5) Run the app
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. Next.js reloads the page when you edit source files.
+Open [http://localhost:3000](http://localhost:3000).
 
-To stop the server, press `Ctrl+C` in the terminal where it is running.
+## Demo accounts
 
-## Try the app
+After seeding:
 
-### Sign in with a sample account
-
-After seeding, these development accounts are available:
-
-| Role | Email | Password | Starting page |
-| --- | --- | --- | --- |
-| Staff | `staff@dineflow.test` | `staff123` | Order entry |
-| Manager | `manager@dineflow.test` | `manager123` | Dashboard |
-| Owner | `owner@dineflow.test` | `owner123` | Dashboard |
-
-These passwords are public on purpose because they are seed data. Change the account passwords before using the application with real information.
-
-You can also choose **Continue as guest** on the login page. Guests can use order entry without an account, but they cannot use staff management pages.
-
-### Main pages
-
-| URL | Page | What it does |
+| Role | Email | Password |
 | --- | --- | --- |
-| `/` | Dashboard | Shows a restaurant overview for managers and owners. |
-| `/order` | Order entry | Select a table, add menu items, and send an order to the kitchen. Guests can access this page. |
-| `/kitchen` | Kitchen display | Shows open tickets and lets staff move orders through preparation. |
-| `/floor-plan` | Floor plan | Add and move tables and update table status and guest counts. |
-| `/reservations` | Reservations | View reservations by date, create bookings, seat guests, complete bookings, or mark them as cancelled/no-show. |
-| `/billing` | Billing | Review open orders and bill information. |
-| `/inventory` | Inventory | Manage stock, suppliers, menu items, and ingredient relationships. |
-| `/scheduling` | Scheduling | Create shifts and record staff attendance. |
-| `/user-management` | Users | Create, edit, disable, and remove staff accounts. Owner access is required. |
+| Staff | `staff@dineflow.test` | `staff123` |
+| Manager | `manager@dineflow.test` | `manager123` |
+| Owner | `owner@dineflow.test` | `owner123` |
 
-The navigation menu hides pages that are not intended for the current role. The route guard also protects login-required pages. The navigation includes an Analytics entry, but this checkout does not contain an `/analytics` page yet.
+## Environment variables
 
-## Useful commands
+### Required
 
-Run these commands from the repository root:
+- `DATABASE_URL` - PostgreSQL connection string
+- `JWT_SECRET` - JWT signing secret
+- `CSRF_SECRET` - CSRF token secret
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the development server. |
-| `npm run build` | Create a production build and catch build-time errors. |
-| `npm run start` | Start the already-built production app. Run `npm run build` first. |
-| `npm run lint` | Check the project with ESLint. |
-| `npm test` | Run the Jest and Testing Library test suite. |
-| `npm run db:seed` | Insert the development sample data. |
-| `npx drizzle-kit migrate` | Apply committed Drizzle migrations to PostgreSQL. |
-| `npx drizzle-kit generate` | Generate a new migration after changing the Drizzle schema. |
+### Recommended
 
-For a normal development check, run:
+- `CORS_ALLOWED_ORIGINS` - comma-separated allowed origins
+- `RATE_LIMITING_ENABLED` - `true` or `false`
+- `BILL_TAX_BPS` - tax basis points for bills (`500` = 5%)
+- `NODE_ENV` - `development`, `test`, `production`
+
+### Optional (integration test databases)
+
+- `FEATURES_TEST_DATABASE_URL`
+- `BILLING_TEST_DATABASE_URL`
+- `CANCELLATION_TEST_DATABASE_URL`
+- `SCHEDULING_TEST_DATABASE_URL`
+- `ANALYTICS_TEST_DATABASE_URL`
+
+## Application routes (pages)
+
+- `/login`
+- `/`
+- `/analytics`
+- `/billing`
+- `/floor-plan`
+- `/inventory`
+- `/kitchen`
+- `/notifications`
+- `/order`
+- `/reservations`
+- `/scheduling`
+- `/user-management`
+
+Route protection is enforced in `proxy.ts`.
+
+## API routes
+
+### Auth
+
+- `POST /api/auth/login`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+
+### Analytics
+
+- `GET /api/analytics`
+
+### Bills
+
+- `GET /api/bills`
+- `POST /api/bills/payments`
+
+### Floor plans
+
+- `GET /api/floor-plans`
+- `POST /api/floor-plans`
+- `PUT /api/floor-plans`
+- `DELETE /api/floor-plans?id=...`
+- `PUT /api/floor-plans/bulk-update`
+
+### Inventory items
+
+- `GET /api/inventory-items`
+- `POST /api/inventory-items`
+- `PUT /api/inventory-items`
+- `DELETE /api/inventory-items`
+
+### Menu items
+
+- `GET /api/menu-items`
+- `POST /api/menu-items`
+- `PUT /api/menu-items`
+- `DELETE /api/menu-items`
+
+### Notifications
+
+- `GET /api/notifications`
+- `POST /api/notifications`
+- `PATCH /api/notifications` (mark all read)
+- `PATCH /api/notifications/[id]` (mark one read)
+
+### Orders
+
+- `GET /api/orders`
+- `POST /api/orders`
+- `PATCH /api/orders/[id]`
+
+### Reservations
+
+- `GET /api/reservations`
+- `POST /api/reservations`
+- `PUT /api/reservations`
+- `DELETE /api/reservations?id=...`
+
+### Roles
+
+- `GET /api/roles`
+
+### Scheduling
+
+- `GET /api/scheduling`
+- `POST /api/scheduling/attendance`
+- `POST /api/scheduling/shifts`
+- `PATCH /api/scheduling/shifts/[id]`
+- `DELETE /api/scheduling/shifts/[id]`
+
+### Users
+
+- `GET /api/users`
+- `POST /api/users`
+- `GET /api/users/[id]`
+- `PATCH /api/users/[id]`
+- `DELETE /api/users/[id]`
+
+## Architecture
+
+```text
+dineflow/
+├─ app/
+│  ├─ (auth)/login/                Auth page
+│  ├─ (main)/                      Main protected pages
+│  ├─ api/                         Next.js route handlers
+│  ├─ layout.tsx                   Root layout
+│  └─ not-found.tsx                404 page
+├─ components/                     Shared UI components
+├─ views/                          Feature-level UI modules
+├─ stores/                         Client state stores
+├─ hooks/                          Reusable hooks
+├─ lib/
+│  ├─ api/                         Client API wrappers
+│  ├─ auth/                        JWT/session/access helpers
+│  ├─ db/                          Drizzle schema, data access, seeders
+│  ├─ validation/                  Zod validation schemas
+│  └─ *.ts                         Domain services/utilities
+├─ drizzle/                        SQL migrations
+├─ tests/                          Unit and integration tests
+├─ scripts/                        Project scripts
+├─ proxy.ts                        Auth/CORS/CSRF/route guard logic
+└─ server/                         Example server scaffolding
+```
+
+## Scripts
+
+```bash
+npm run dev
+npm run build
+npm run start
+npm run lint
+npm test
+npm run db:seed
+npm run test:features
+npm run test:billing-db
+npm run test:cancellation-db
+npx drizzle-kit migrate
+```
+
+Recommended check before PR:
 
 ```bash
 npm run lint
@@ -172,100 +267,34 @@ npm test
 npm run build
 ```
 
-## How the project is organized
+## Troubleshooting
 
-```text
-dineflow/
-├─ app/
-│  ├─ (auth)/login/       Login page
-│  ├─ (main)/             Dashboard pages
-│  ├─ api/                Next.js API route handlers
-│  └─ layout.tsx          Root layout and shared providers
-├─ components/            Reusable UI, forms, tables, and dialogs
-├─ hooks/                 Small reusable React hooks
-├─ lib/
-│  ├─ api/                Browser helpers for calling the API routes
-│  ├─ auth/               JWT and cookie authentication helpers
-│  └─ db/                 PostgreSQL connection, schema, and seeders
-├─ stores/                React context stores for app state
-├─ views/                 Page-level UI for each restaurant module
-├─ types/                 Shared TypeScript types
-├─ tests/                 Jest and React Testing Library tests
-├─ drizzle/               Committed PostgreSQL migration files
-├─ styles/                Global Tailwind and theme styles
-├─ public/                Static files served by Next.js
-├─ package.json            Scripts and dependencies
-└─ proxy.ts                Login and role-based route checks
-```
+### Database connection errors
 
-### Data model
-
-The database schema in `lib/db/schema.ts` includes tables for:
-
-- users and roles (`staff`, `manager`, `owner`);
-- menu items and menu-to-ingredient relationships;
-- suppliers and inventory items;
-- orders and order items;
-- floor-plan tables; and
-- reservations.
-
-Passwords are stored as bcrypt hashes. Successful logins receive an HTTP-only `auth_token` cookie that lasts seven days. The browser restores the session through `/api/auth/me`.
-
-### API routes
-
-The user interface calls these route groups:
-
-- `/api/auth/login`, `/api/auth/logout`, and `/api/auth/me`
-- `/api/orders`
-- `/api/menu-items`
-- `/api/floor-plans` and `/api/floor-plans/bulk-update`
-- `/api/reservations`
-- `/api/inventory-items`
-- `/api/suppliers`
-- `/api/users` and `/api/users/[id]`
-
-Most routes return JSON and use PostgreSQL through Drizzle. You normally do not need to call them directly; the page stores and API helpers do that for you.
-
-## Common problems
-
-### “The app cannot connect to the database”
-
-Check that PostgreSQL is running and that `DATABASE_URL` contains the correct username, password, host, port, and database name. Then try:
+- Confirm PostgreSQL is running.
+- Verify `DATABASE_URL`.
+- Re-run:
 
 ```bash
 npx drizzle-kit migrate
 npm run db:seed
 ```
 
-### “The login does not work”
+### Login issues
 
-Make sure the seed command completed successfully, then use one of the sample accounts above. Also check that `JWT_SECRET` exists in `.env` and restart the development server after changing environment variables.
+- Ensure `JWT_SECRET` is set.
+- Ensure seed data was inserted.
+- Restart dev server after editing `.env`.
 
-### “A page sends me back to login”
-
-That page requires a signed-in user or a particular role. Sign in with the manager or owner account for management pages. Guest access is intentionally limited to order entry.
-
-### “Port 3000 is already in use”
-
-Start Next.js on another port:
+### Port 3000 already in use
 
 ```bash
 npm run dev -- --port 3001
 ```
 
-Then open [http://localhost:3001](http://localhost:3001).
-
 ## Security notes
 
-- Never commit `.env`, database passwords, JWT secrets, or real customer data.
-- The sample credentials are for local development only.
-- Use a new `JWT_SECRET` for every real deployment.
-- Use HTTPS and secure PostgreSQL credentials outside local development.
-- Review and strengthen authorization before exposing the API to the public internet.
-
-## Contributing
-
-1. Create a branch for your change.
-2. Make the smallest change that solves the problem.
-3. Run `npm run lint`, `npm test`, and `npm run build`.
-4. Describe what changed and how you tested it in your pull request.
+- Never commit `.env` or real secrets.
+- Seed credentials are for local development only.
+- Use strong unique secrets in production.
+- Enforce HTTPS and secure DB credentials outside local development.
