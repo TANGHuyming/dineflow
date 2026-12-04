@@ -558,3 +558,33 @@ test("keeps a rejected shift in the form and allows correction", async () => {
   ).toBeEnabled();
   expect(screen.queryByText("Shift added.")).not.toBeInTheDocument();
 });
+
+test("edits and deletes an overnight shift through its existing ID", async () => {
+  let shifts = [...schedule.shifts];
+  mockFetch.mockImplementation(async (url, options) => {
+    if (options?.method === "PATCH") {
+      expect(url).toBe("/api/scheduling/shifts/shift-1");
+      shifts = [{ ...shifts[0], ...JSON.parse(String(options.body)) }];
+      return response({ shift: shifts[0] });
+    }
+    if (options?.method === "DELETE") {
+      expect(url).toBe("/api/scheduling/shifts/shift-1");
+      shifts = [];
+      return response({ shift: { id: "shift-1" } });
+    }
+    return response({ ...schedule, shifts });
+  });
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    render(<SchedulingView initialNow={initialNow} />);
+    fireEvent.click((await screen.findAllByTitle("Night shift"))[0]);
+    fireEvent.change(screen.getByLabelText("Notes (optional)"), { target: { value: "Late cover" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    fireEvent.click((await screen.findAllByTitle("Late cover"))[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Delete shift" }));
+    await screen.findByText("Shift deleted.");
+    expect(screen.queryByTitle("Late cover")).not.toBeInTheDocument();
+  } finally {
+    confirm.mockRestore();
+  }
+});

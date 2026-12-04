@@ -17,7 +17,7 @@ const getCachedAnalytics = unstable_cache(
     comparison: Parameters<typeof getSavedAnalytics>[2],
   ) => getSavedAnalytics(range, selection, comparison),
   ["saved-analytics"],
-  { tags: [ANALYTICS_CACHE_TAG], revalidate: 300 },
+  { tags: [ANALYTICS_CACHE_TAG, "menu", "users"], revalidate: 300 },
 );
 
 export async function GET(request: Request) {

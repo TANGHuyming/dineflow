@@ -98,7 +98,7 @@ test("loads real payment totals and saved menu performance without demo records"
   expect(
     within(screen.getByText("Total orders").parentElement!).getByText("2"),
   ).toBeInTheDocument();
-  expect(screen.getByText("Saved dinner")).toBeInTheDocument();
+  expect(screen.getAllByText("Saved dinner")).toHaveLength(2);
   expect(screen.getByRole("img", { name: "Sales chart" })).toHaveTextContent(
     "3000 cents; 2 covers",
   );
@@ -119,7 +119,7 @@ test("shows zero sales and an empty-period message when there are no payments", 
 
 test("switches the monthly chart to weekly totals and keeps the weekly view daily", async () => {
   render(<AnalyticsView initialNow={initialNow} />);
-  await screen.findByText("Saved dinner");
+  await screen.findAllByText("Saved dinner");
   fireEvent.click(screen.getByRole("button", { name: "This month" }));
   await screen.findByText("Oct 19–22: 3000");
   const chart = screen.getByRole("img", { name: "Sales chart" });
@@ -143,15 +143,15 @@ test("displays load failures and retries instead of falling back to demo data", 
   expect(screen.queryByText("Net sales")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Retry Analytics" }));
-  await screen.findByText("Saved dinner");
+  await screen.findAllByText("Saved dinner");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 test("applies custom dates, validates the range, and blocks exports while dates are pending", async () => {
   render(<AnalyticsView initialNow={initialNow} />);
-  await screen.findByText("Saved dinner");
+  await screen.findAllByText("Saved dinner");
   fireEvent.click(screen.getByRole("button", { name: "Custom" }));
-  await screen.findByText("Saved dinner");
+  await screen.findAllByText("Saved dinner");
   fireEvent.change(screen.getByLabelText("Start date"), {
     target: { value: "2026-10-20" },
   });
@@ -179,7 +179,7 @@ test("applies custom dates, validates the range, and blocks exports while dates 
 
 test("shows the loading skeleton while a new period loads, then the new data", async () => {
   render(<AnalyticsView initialNow={initialNow} />);
-  await screen.findByText("Saved dinner");
+  await screen.findAllByText("Saved dinner");
 
   let finishWeek!: (value: Response) => void;
   mockFetch.mockImplementationOnce(
@@ -220,7 +220,7 @@ test("exports the loaded report with current dates", async () => {
     filename = this.download;
   });
   render(<AnalyticsView initialNow={initialNow} />);
-  await screen.findByText("Saved dinner");
+  await screen.findAllByText("Saved dinner");
   fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Summary" }));
   expect(filename).toBe("dineflow-summary-today-2026-10-22-to-2026-10-22.csv");

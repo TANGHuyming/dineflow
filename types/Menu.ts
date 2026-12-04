@@ -2,7 +2,7 @@ export type MenuItem = {
   id: string;
   name: string;
   price: number;
-  category: "Starters" | "Mains" | "Desserts" | "Beverages";
+  category: "Starters" | "Mains" | "Desserts" | "Beverages" | "Sides";
   image?: File | string | null;
   desc?: string;
   ingredients?: MenuInventoryItem[];

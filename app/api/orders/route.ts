@@ -12,7 +12,8 @@ import {
 } from "@/lib/db/schema";
 import { eq, desc, inArray, sql } from "drizzle-orm";
 import { getCancellationBlockReason } from "@/lib/db/order-cancellation";
-import type { OrderInventoryDeduction } from "@/types/Order";
+import { canReadKitchenNotes } from "@/lib/auth/orders";
+import { MAX_ORDER_NOTE_LENGTH, type OrderInventoryDeduction } from "@/types/Order";
 import type { NotificationType } from "@/types/Notification";
 import { INVENTORY_CACHE_TAG } from "@/app/api/inventory-items/route";
 
@@ -71,16 +72,19 @@ const getCachedOrders = unstable_cache(
 
 export async function GET() {
   try {
-    const [allMenuItems, ordersWithItems] = await Promise.all([
+    const [allMenuItems, ordersWithItems, showNotes] = await Promise.all([
       getCachedMenu(),
       getCachedOrders(),
+      canReadKitchenNotes(),
     ]);
 
     return NextResponse.json(
       {
         success: true,
         menu: allMenuItems,
-        orders: ordersWithItems,
+        orders: showNotes
+          ? ordersWithItems
+          : ordersWithItems.map((order) => ({ ...order, notes: undefined })),
       },
       {
         headers: {
@@ -120,6 +124,14 @@ export async function POST(request: Request) {
         "A valid table number and items are required",
       );
     }
+    const notes = body.notes === undefined ? "" : body.notes;
+    if (
+      typeof notes !== "string" ||
+      notes.length > MAX_ORDER_NOTE_LENGTH ||
+      notes.includes("\0")
+    ) {
+      throw new InvalidOrderError(`Enter a kitchen note of up to ${MAX_ORDER_NOTE_LENGTH} characters.`);
+    }
     const items: { menuItemId: string; quantity: number }[] = body.items.map(
       (item: unknown) => {
         if (
@@ -157,7 +169,12 @@ export async function POST(request: Request) {
       }
       const [order] = await tx
         .insert(orders)
-        .values({ tableNumber, status: "pending", inventoryDeductions: [] })
+        .values({
+          tableNumber,
+          notes: notes.trim(),
+          status: "pending",
+          inventoryDeductions: [],
+        })
         .returning();
       await tx.insert(orderItems).values(
         items.map((item) => ({
@@ -272,6 +289,7 @@ export async function POST(request: Request) {
     });
 
     // Revalidate server cache immediately after transaction commits
+    revalidateTag("billing", { expire: 0 });
     revalidateTag(ORDERS_CACHE_TAG, { expire: 0 });
     revalidateTag(INVENTORY_CACHE_TAG, { expire: 0 });
     // revalidateTag("notifications");

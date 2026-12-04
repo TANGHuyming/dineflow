@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import { Pool } from "pg";
 import type { Bill, RecordBillPaymentInput } from "@/types/Bill";
 
@@ -25,6 +25,11 @@ before(async () => {
   for (const directory of readdirSync("drizzle").sort()) {
     await pool.query(readFileSync(join("drizzle", directory, "migration.sql"), "utf8"));
   }
+  // Supply the Next request/cache boundaries for direct route calls in this DB suite.
+  mock.method(require("next/cache"), "revalidateTag", () => {});
+  mock.method(require("next/cache"), "unstable_cache", (query: unknown) => query);
+  mock.method(require("next/headers"), "cookies", async () => ({ get: () => undefined }));
+  process.env.BILL_TAX_BPS = "0";
   process.env.DATABASE_URL = connectionString;
   cancellation = await import("@/lib/db/order-cancellation");
   billing = await import("@/lib/db/billing");
@@ -240,4 +245,13 @@ test("a failed stock restoration rolls back every ingredient and the cancellatio
     await pool.query("DROP TRIGGER reject_cancel_stock ON inventory_items");
     await pool.query("DROP FUNCTION reject_cancel_stock()");
   }
+});
+
+test("a partially paid order remains ineligible for cancellation", async () => {
+  const id = await placeOrder();
+  const [bill] = await billing.listBills();
+  const partial = await billing.recordBillPayment({ ...paymentInput(bill), guestNumber: 1 });
+  assert.equal(partial.status, "unpaid");
+  await assert.rejects(cancellation.cancelOrder(id, actorId, "Already partly paid"), { status: 409 });
+  assert.equal((await eligibility(id)).canCancel, false);
 });
