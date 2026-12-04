@@ -31,7 +31,7 @@ export default function ShiftForm({
   staff: StaffMember[];
   shifts: Shift[];
   onSave: (shift: Shift) => void | Promise<void>;
-  onDelete?: (id: string) => void;
+  onDelete?: (id: string) => Promise<void>;
   onCancel: () => void;
 }) {
   const [form, setForm] = useState(() => ({
@@ -49,6 +49,20 @@ export default function ShiftForm({
   function update(field: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
     setError(null);
+  }
+
+  async function remove() {
+    if (!shift || !onDelete || submitting.current || !window.confirm("Delete this shift?")) return;
+    submitting.current = true;
+    setPending(true);
+    try {
+      await onDelete(shift.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete shift.");
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -122,7 +136,7 @@ export default function ShiftForm({
                 value={person.id}
                 disabled={person.isActive === false}
               >
-                {person.name} · {person.role}
+                {person.name}
               </option>
             ))}
           </select>
@@ -182,7 +196,7 @@ export default function ShiftForm({
               type="button"
               variant="destructive"
               className="sm:mr-auto"
-              onClick={() => onDelete(shift.id)}
+              onClick={remove}
             >
               Delete shift
             </Button>

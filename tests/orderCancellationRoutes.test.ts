@@ -19,7 +19,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(cookies).mockResolvedValue({ get: () => ({ value: "token" }) } as never);
   jest.mocked(verifyToken).mockResolvedValue({ id: actorId, role: "staff" });
-  jest.mocked(db.select).mockReturnValue({ from: () => ({ where: () => ({ limit: account }) }) } as never);
+  jest.mocked(db.select).mockReturnValue({ from: () => ({ leftJoin: () => ({ where: () => ({ limit: account }) }) }) } as never);
   account.mockResolvedValue([{ id: actorId, isActive: true }]);
   cancel.mockReset().mockResolvedValue({ id, status: "cancelled", canCancel: false });
 });

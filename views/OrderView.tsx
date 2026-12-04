@@ -7,6 +7,8 @@ import { useOrder } from "@/stores/OrderStore";
 import { useFloor } from "@/stores/FloorStore";
 import { useSearchParams } from "next/navigation";
 
+import { Textarea } from "@/components/ui/textarea";
+import { MAX_ORDER_NOTE_LENGTH } from "@/types/Order";
 import OrderSkeleton from "@/components/OrderSkeleton";
 import { Minus, Plus, Grid, CreditCard, ShoppingBag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +37,8 @@ export default function OrderView() {
     itemsById,
     categories,
     tickets,
+    draftNotes,
+    setDraftNote,
     setTickets,
     loadData: loadOrder,
     sendOrderToKitchen,
@@ -310,6 +314,17 @@ export default function OrderView() {
             </div>
 
             <SheetFooter className="gap-3 border-t p-4">
+              <label htmlFor="kitchen-note" className="text-sm font-medium">
+                Kitchen note
+              </label>
+              <Textarea
+                id="kitchen-note"
+                rows={2}
+                maxLength={MAX_ORDER_NOTE_LENGTH}
+                disabled={isSubmitting}
+                value={draftNotes[table] ?? ""}
+                onChange={(event) => setDraftNote(table, event.target.value)}
+              />
               <div className="flex items-center justify-between">
                 <span className="text-sm">Total</span>
                 <span className="text-xl font-semibold tabular-nums">

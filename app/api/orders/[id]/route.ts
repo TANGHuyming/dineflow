@@ -41,6 +41,7 @@ export async function PATCH(
     if (status === "cancelled") {
       const order = await cancelOrder(id, actor.id, body?.reason);
 
+      revalidateTag("billing", { expire: 0 });
       revalidateTag(ORDERS_CACHE_TAG, { expire: 0 });
 
       return NextResponse.json({ success: true, order });

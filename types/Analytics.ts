@@ -16,7 +16,8 @@ export type AnalyticsPeriod = {
 export type AnalyticsExportSection =
   | "summary"
   | "sales-breakdown"
-  | "menu-performance";
+  | "menu-performance"
+  | "attendance";
 
 export type AnalyticsSummary = {
   netSales: number;
@@ -31,6 +32,7 @@ export type SalesDataPoint = {
 };
 
 export type MenuItemPerformance = {
+  menuItemId?: string;
   name: string;
   sales: number;
   quantitySold: number;
@@ -45,14 +47,23 @@ export type AnalyticsDailyRecord = {
   hourlySales: SalesDataPoint[];
 };
 
+export type AttendanceSummary = {
+  staffId: string;
+  name: string;
+  entries: number;
+  openEntries: number;
+  workedSeconds: number;
+};
+
 export type AnalyticsData = {
+  attendance: AttendanceSummary[];
   source: "payments" | "demo";
   range: AnalyticsDateRange;
   period: AnalyticsPeriod;
   comparisonPeriod: AnalyticsPeriod | null;
   summary: AnalyticsSummary;
   previousSummary: AnalyticsSummary | null;
-  salesData: SalesDataPoint[];
+  salesData: (SalesDataPoint & AnalyticsDateSelection & { localHour?: string })[];
   menuPerformance: {
     bestPerforming: MenuItemPerformance[];
     needAttention: MenuItemPerformance[];
@@ -65,6 +76,7 @@ export type AnalyticsReceipt = {
   guestCount: number;
   orderCount: number;
   items: {
+    menuItemId?: string;
     name: string;
     quantity: number;
     unitPriceCents: number;

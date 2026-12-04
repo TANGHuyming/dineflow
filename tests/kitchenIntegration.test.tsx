@@ -88,6 +88,7 @@ beforeEach(() => {
           price: 1000,
           category: "Mains",
         },
+        { id: "menu-2", name: "Iced tea", price: 300, category: "Beverages" },
       ],
       orders: savedOrders.map((order) => ({ ...order })),
     });
@@ -349,4 +350,53 @@ describe("Kitchen with saved orders", () => {
     await screen.findByText("Table 12");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+});
+
+test("polls for remote orders, displays stations and notes, and stops on unmount", async () => {
+  jest.useFakeTimers();
+  try {
+    const view = renderKitchen();
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    const order = makeOrder("pending");
+    order.notes = "Sauce on the side";
+    order.items.push({ id: "drink-line", menuItemId: "menu-2", price: 300, quantity: 1 });
+    savedOrders = [order];
+    await act(() => jest.advanceTimersByTimeAsync(5_000));
+
+    const card = within(screen.getByRole("article"));
+    expect(screen.getByText("1 open")).toBeInTheDocument();
+    expect(card.getByRole("list", { name: "Kitchen" })).toHaveTextContent("2× Dinner special");
+    expect(card.getByRole("list", { name: "Bar" })).toHaveTextContent("1× Iced tea");
+    expect(card.getByText("Notes: Sauce on the side")).toBeInTheDocument();
+
+    savedOrders = [makeOrder("completed")];
+    await act(() => jest.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    view.unmount();
+    const requests = mockFetch.mock.calls.length;
+    await act(() => jest.advanceTimersByTimeAsync(10_000));
+    expect(mockFetch).toHaveBeenCalledTimes(requests);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a slow poll keeps the ticket visible and cannot reverse a saved status", async () => {
+  jest.useFakeTimers();
+  try {
+    savedOrders = [makeOrder("pending")];
+    renderKitchen();
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    let finishPoll!: (value: Response) => void;
+    mockFetch.mockImplementationOnce(() => new Promise(resolve => { finishPoll = resolve; }));
+    await act(() => jest.advanceTimersByTimeAsync(15_000));
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start preparing for table 12" }));
+    });
+    await act(async () => finishPoll(response({ menu: [], orders: [makeOrder("pending")] })));
+    expect(screen.getByRole("button", { name: "Mark ready for table 12" })).toBeEnabled();
+  } finally {
+    jest.useRealTimers();
+  }
 });
