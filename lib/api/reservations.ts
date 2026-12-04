@@ -15,8 +15,8 @@ export async function addReservationApi(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  if (!res.ok) throw new Error("Failed to create reservation");
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "Failed to create reservation");
   return data.reservation;
 }
 
@@ -28,8 +28,8 @@ export async function updateReservationApi(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...patch }),
   });
-  if (!res.ok) throw new Error("Failed to update reservation");
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "Failed to update reservation");
   return data.reservation;
 }
 

@@ -101,7 +101,7 @@ export default function ReservationsBoardComponent({
     setCancelOpen(true);
   };
 
-  function handleSave(input: ReservationInput) {
+  async function handleSave(input: ReservationInput) {
     const result = createReservationSchema(today).safeParse(input);
 
     if (!result.success) {
@@ -116,8 +116,11 @@ export default function ReservationsBoardComponent({
 
     setReservationErrors({});
 
-    if (editing) updateReservation(editing.id, result.data);
-    else addReservation(result.data);
+    const ok = editing
+      ? await updateReservation(editing.id, result.data)
+      : Boolean(await addReservation(result.data));
+    if (!ok) return;
+
     // Jump to the day that was just saved so the booking is visible.
     selectDate(input.date);
     setTab("upcoming");
