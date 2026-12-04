@@ -40,6 +40,11 @@ export async function saveMenuItemApi(item: MenuItem): Promise<MenuItem> {
     }
   });
 
+  // Convert price (float with 2 decimal places) to string with cents
+  if (item.price !== undefined) {
+    formData.set("price", (item.price * 100).toFixed(0));
+  }
+
   const res = await fetch("/api/menu-items", {
     method: "POST",
     body: formData,
