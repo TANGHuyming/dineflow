@@ -1,6 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Bell, Package, CalendarClock, AlertTriangle } from "lucide-react";
+import {
+  Bell,
+  Package,
+  CalendarClock,
+  AlertTriangle,
+  RefreshCw,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -61,11 +67,18 @@ function timeAgo(iso: string) {
 export default function NotificationBell() {
   const router = useRouter();
   const { user } = useAuth();
-  const { notifications, unreadCount, markRead, markAllRead } =
-    useNotifications({
-      intervalMs: 5000,
-      enabled: !!user && user.role !== "guest",
-    });
+  const {
+    notifications,
+    unreadCount,
+    isPolling,
+    secondsUntilPoll,
+    markRead,
+    markAllRead,
+  } = useNotifications({
+    intervalMs: 5000,
+    enabled: !!user && user.role?.toLowerCase() !== "guest",
+    userId: user?.id,
+  });
 
   const seeMoreNotifications = () => {
     // Navigate to the notifications page
@@ -97,7 +110,18 @@ export default function NotificationBell() {
         className="w-120 max-h-96 p-0 overflow-y-auto"
       >
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h3 className="text-sm font-medium">Notifications</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-medium">Notifications</h3>
+            <span
+              className="inline-flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground"
+              aria-live="polite"
+            >
+              <RefreshCw
+                className={cn("size-3", isPolling && "animate-spin")}
+              />
+              {isPolling ? "Syncing..." : `${secondsUntilPoll}s`}
+            </span>
+          </div>
           {unreadCount > 0 && (
             <Button variant="ghost" size="sm" onClick={markAllRead}>
               Mark all read

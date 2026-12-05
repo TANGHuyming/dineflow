@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { useNotifications } from "@/hooks/useNotifications";
+import { useAuth } from "@/stores/AuthStore";
 import type { Notification } from "@/types/Notification";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -94,14 +95,20 @@ function formatTypeText(type: string) {
 }
 
 export default function NotificationsView() {
+  const { user } = useAuth();
   const {
     notifications,
     unreadCount,
+    isPolling,
+    secondsUntilPoll,
     markRead,
     markAllRead,
     refresh,
     loadMoreNotifications,
-  } = useNotifications();
+  } = useNotifications({
+    enabled: !!user && user.role?.toLowerCase() !== "guest",
+    userId: user?.id,
+  });
 
   const [tab, setTab] = useState<"all" | "unread" | "read">("all");
   const [query, setQuery] = useState("");
@@ -203,15 +210,26 @@ export default function NotificationsView() {
           </TabsList>
 
           <div className="flex items-center gap-2">
+            <span
+              className="hidden items-center gap-1.5 text-xs tabular-nums text-muted-foreground sm:inline-flex"
+              aria-live="polite"
+            >
+              {isPolling || refreshing
+                ? "Syncing..."
+                : `Next sync in ${secondsUntilPoll}s`}
+            </span>
             <Button
               variant="outline"
               size="sm"
               className="cursor-pointer"
-              disabled={refreshing}
+              disabled={refreshing || isPolling}
               onClick={handleRefresh}
             >
               <RefreshCw
-                className={cn("size-4", refreshing && "animate-spin")}
+                className={cn(
+                  "size-4",
+                  (refreshing || isPolling) && "animate-spin",
+                )}
               />
               Refresh
             </Button>

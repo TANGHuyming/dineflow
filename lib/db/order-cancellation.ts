@@ -2,11 +2,11 @@ import "server-only";
 
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/index";
+import { createNotifications } from "@/lib/db/notifications";
 import {
   billPaymentOrders,
   inventoryItems,
   orders,
-  notifications,
 } from "@/lib/db/schema";
 
 export class OrderCancellationError extends Error {
@@ -117,11 +117,16 @@ export async function cancelOrder(
       .where(eq(orders.id, id))
       .returning({ id: orders.id, status: orders.status });
 
-    await tx.insert(notifications).values({
-      title: `Order cancelled · Table ${order.tableNumber}`,
-      message: `Table ${order.tableNumber}'s order was cancelled: ${cancelReason}`,
-      type: "order_cancelled",
-    });
+    await createNotifications(
+      [
+        {
+          title: `Order cancelled · Table ${order.tableNumber}`,
+          message: `Table ${order.tableNumber}'s order was cancelled: ${cancelReason}`,
+          type: "order_cancelled",
+        },
+      ],
+      tx,
+    );
 
     return { ...updated, canCancel: false };
   });

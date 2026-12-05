@@ -229,4 +229,32 @@ describe("useNotifications Hook", () => {
 
     expect(mockedGetNotifications).toHaveBeenLastCalledWith({ limit: 20 });
   });
+
+  test("tracks secondsUntilPoll countdown and resets after polling", async () => {
+    mockedGetNotifications.mockResolvedValue({
+      notifications: makeNotifications(1),
+      unreadCount: 1,
+    });
+
+    const { result } = renderHook(() => useNotifications({ intervalMs: 5000 }));
+
+    await waitFor(() => {
+      expect(mockedGetNotifications).toHaveBeenCalledTimes(1);
+      expect(result.current.isPolling).toBe(false);
+    });
+    expect(result.current.secondsUntilPoll).toBe(5);
+
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(result.current.secondsUntilPoll).toBe(3);
+
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    await waitFor(() =>
+      expect(mockedGetNotifications).toHaveBeenCalledTimes(2),
+    );
+    expect(result.current.secondsUntilPoll).toBe(5);
+  });
 });

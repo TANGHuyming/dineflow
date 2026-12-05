@@ -11,15 +11,21 @@ import type { Notification } from "@/types/Notification";
 export function useNotifications({
   intervalMs = 5000,
   enabled = true,
-}: { intervalMs?: number; enabled?: boolean } = {}) {
+  userId,
+}: { intervalMs?: number; enabled?: boolean; userId?: string } = {}) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const totalSeconds = Math.max(1, Math.ceil(intervalMs / 1000));
+  const [isPolling, setIsPolling] = useState(false);
+  const [secondsUntilPoll, setSecondsUntilPoll] = useState(totalSeconds);
   const inFlight = useRef(false);
+  const remainingRef = useRef(totalSeconds);
   const limit = useRef(10);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return; // skip if the last request is still running
     inFlight.current = true;
+    setIsPolling(true);
     try {
       const data = await getNotificationsApi({
         limit: limit.current,
@@ -30,26 +36,50 @@ export function useNotifications({
       console.error("Failed to fetch notifications", err);
     } finally {
       inFlight.current = false;
+      setIsPolling(false);
+      remainingRef.current = totalSeconds;
+      setSecondsUntilPoll(totalSeconds);
     }
-  }, []);
+  }, [totalSeconds]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setIsPolling(false);
+      remainingRef.current = totalSeconds;
+      setSecondsUntilPoll(totalSeconds);
+      return;
+    }
 
+    setNotifications([]);
+    setUnreadCount(0);
+    remainingRef.current = totalSeconds;
+    setSecondsUntilPoll(totalSeconds);
     refresh();
 
-    const tick = () => {
+    const onVisibilityChange = () => {
       if (document.visibilityState === "visible") refresh();
     };
 
-    const id = setInterval(tick, intervalMs);
-    document.addEventListener("visibilitychange", tick); // catch up on tab focus
+    const countdownId = setInterval(() => {
+      if (document.visibilityState !== "visible" || inFlight.current) return;
+      remainingRef.current -= 1;
+      if (remainingRef.current <= 0) {
+        remainingRef.current = totalSeconds;
+        setSecondsUntilPoll(0);
+        void refresh();
+      } else {
+        setSecondsUntilPoll(remainingRef.current);
+      }
+    }, 1000);
+    document.addEventListener("visibilitychange", onVisibilityChange); // catch up on tab focus
 
     return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
+      clearInterval(countdownId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [enabled, intervalMs, refresh]);
+  }, [enabled, refresh, totalSeconds, userId]);
 
   const markRead = useCallback(
     async (id: string) => {
@@ -96,6 +126,8 @@ export function useNotifications({
   return {
     notifications,
     unreadCount,
+    isPolling,
+    secondsUntilPoll,
     markRead,
     markAllRead,
     refresh,
