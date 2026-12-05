@@ -23,8 +23,9 @@ export default function ReservationFormComponent({
   errors: FormErrors;
   reservation: Reservation | null;
   defaultDate: string;
-  onSubmit: (input: ReservationInput) => void;
+  onSubmit: (input: ReservationInput) => void | boolean | Promise<void | boolean>;
 }) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<FormState>(() => ({
     name: reservation?.name ?? "",
     phone: reservation?.phone ?? "",
@@ -36,6 +37,7 @@ export default function ReservationFormComponent({
   const { checkBookingConflict, getSlotAvailability } = useReservations();
 
   const liveConflict = useMemo(() => {
+    if (isSubmitting) return null;
     const party = parseInt(form.party, 10);
     if (!form.date || !form.time || !Number.isFinite(party) || party <= 0) {
       return null;
@@ -52,6 +54,7 @@ export default function ReservationFormComponent({
       reservation?.id,
     );
   }, [
+    isSubmitting,
     checkBookingConflict,
     form.date,
     form.name,
@@ -63,13 +66,14 @@ export default function ReservationFormComponent({
   ]);
 
   const slotAvailability = useMemo(() => {
-    if (liveConflict) return null;
+    if (isSubmitting || liveConflict) return null;
     const party = parseInt(form.party, 10);
     if (!form.date || !form.time || !Number.isFinite(party) || party <= 0) {
       return null;
     }
     return getSlotAvailability(form.date, form.time, party, reservation?.id);
   }, [
+    isSubmitting,
     liveConflict,
     getSlotAvailability,
     form.date,
@@ -81,18 +85,26 @@ export default function ReservationFormComponent({
   const set = (key: keyof FormState, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  function handleSubmit(e: any) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const party = Number(form.party);
-
-    onSubmit({
-      name: form.name.trim(),
-      phone: form.phone.trim(),
-      party,
-      date: form.date,
-      time: form.time,
-      notes: form.notes.trim(),
-    });
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const party = Number(form.party);
+      const ok = await onSubmit({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        party,
+        date: form.date,
+        time: form.time,
+        notes: form.notes.trim(),
+      });
+      if (ok !== true) {
+        setIsSubmitting(false);
+      }
+    } catch {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -193,7 +205,7 @@ export default function ReservationFormComponent({
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button type="submit" disabled={!!liveConflict}>
+        <Button type="submit" disabled={!!liveConflict || isSubmitting}>
           {reservation ? "Save changes" : "Add reservation"}
         </Button>
       </DialogFooter>

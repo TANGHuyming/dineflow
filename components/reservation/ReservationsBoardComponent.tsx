@@ -101,7 +101,7 @@ export default function ReservationsBoardComponent({
     setCancelOpen(true);
   };
 
-  async function handleSave(input: ReservationInput) {
+  async function handleSave(input: ReservationInput): Promise<boolean> {
     const result = createReservationSchema(today).safeParse(input);
 
     if (!result.success) {
@@ -111,7 +111,7 @@ export default function ReservationsBoardComponent({
         next[key] ??= issue.message;
       }
       setReservationErrors(next);
-      return;
+      return false;
     }
 
     setReservationErrors({});
@@ -119,12 +119,13 @@ export default function ReservationsBoardComponent({
     const ok = editing
       ? await updateReservation(editing.id, result.data)
       : Boolean(await addReservation(result.data));
-    if (!ok) return;
+    if (!ok) return false;
 
     // Jump to the day that was just saved so the booking is visible.
     selectDate(input.date);
     setTab("upcoming");
     setFormOpen(false);
+    return true;
   }
 
   function confirmCancel(reason: "cancelled" | "no-show") {
