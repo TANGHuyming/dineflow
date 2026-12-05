@@ -211,7 +211,8 @@ export default function FloorPlanView() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-h-screen space-y-4 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]">
+      <h1 className="sr-only">Floor plan</h1>
       {/* Zone tabs + edit controls */}
       <div className="flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3">
         <Tabs

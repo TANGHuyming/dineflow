@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { BillingAccessError, getBillsApi, recordBillPaymentApi } from "@/lib/api/bills";
 import { getGuestBills, guestAmounts, splitBillEvenly } from "@/lib/billing";
 import { cn, money } from "@/lib/utils";
@@ -126,7 +127,7 @@ function BillDetails({
       <div className="flex flex-wrap items-end gap-4">
         <label className="space-y-2 text-sm">
           <span className="block">Guests</span>
-          <input
+          <Input
             aria-label="Guest count"
             type="number"
             min="1"
@@ -135,7 +136,7 @@ function BillDetails({
             disabled={busy || isPaid || started}
             value={guestCountInput}
             onChange={(event) => setGuestCountInput(event.target.value)}
-            className="h-10 w-24 rounded-lg border bg-background px-3"
+            className="w-24"
           />
         </label>
         <div className="flex gap-2">
@@ -191,7 +192,7 @@ function BillDetails({
                         : Number(event.target.value),
                   }))
                 }
-                className="h-10 rounded-lg border bg-background px-3"
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
               >
                 <option value="">Unassigned</option>
                 {Array.from({ length: guestCount }, (_, index) => (
@@ -210,9 +211,18 @@ function BillDetails({
           {splitBillEvenly(bill.totalCents, guestCount).slice(0, -1).map((cents, index) => (
             <label key={index} className="flex items-center justify-between gap-4">
               Guest {index + 1} amount
-              <input type="text" inputMode="decimal" className="w-24 rounded-lg border px-2 py-1"
+              <Input
+                type="text"
+                inputMode="decimal"
+                className="w-24"
                 value={amountInputs[index] ?? (cents / 100).toFixed(2)}
-                onChange={event => setAmountInputs({ ...amountInputs, [index]: event.target.value })} />
+                onChange={(event) =>
+                  setAmountInputs({
+                    ...amountInputs,
+                    [index]: event.target.value,
+                  })
+                }
+              />
             </label>
           ))}
           <p className="text-sm text-muted-foreground">Guest {guestCount} pays the remaining amount.</p>
@@ -370,7 +380,7 @@ export default function BillingView() {
   return (
     <section
       aria-label="Billing"
-      className="min-h-[calc(100dvh-6rem)] space-y-6 rounded-xl bg-background p-4 text-foreground sm:p-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]"
+      className="min-h-screen space-y-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]"
     >
       <h1 className="sr-only">Billing</h1>
       <header className="flex flex-wrap items-center justify-between gap-4">

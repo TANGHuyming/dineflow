@@ -105,6 +105,7 @@ export default function OrderView() {
       onValueChange={(v) => setCategory(String(v))}
       className="min-h-screen space-y-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]"
     >
+      <h1 className="sr-only">Order entry</h1>
       {/* Top bar: category tabs + cart trigger */}
       <div className="flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3">
         <TabsList className="h-auto w-full lg:w-3/4 justify-start rounded-lg bg-muted p-1">

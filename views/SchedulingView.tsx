@@ -42,9 +42,12 @@ const roleLabels: Record<string, string> = {
 };
 
 const roleColors: Record<string, string> = {
-  staff: "border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:text-zinc-300",
-  manager: "border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:text-zinc-300",
-  owner: "border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:text-zinc-300",
+  staff:
+    "border-emerald-500/25 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  manager:
+    "border-cyan-500/25 bg-cyan-500/15 text-cyan-700 dark:text-cyan-400",
+  owner:
+    "border-violet-500/25 bg-violet-500/15 text-violet-700 dark:text-violet-400",
 };
 
 type ScheduleResult = {
