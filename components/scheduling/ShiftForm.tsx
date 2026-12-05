@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -153,17 +154,27 @@ export default function ShiftForm({
           ).map(([field, label, type]) => (
             <div key={field} className="min-w-0 space-y-2">
               <Label htmlFor={`shift-${field}`}>{label}</Label>
-              <Input
-                id={`shift-${field}`}
-                name={field}
-                type={type}
-                required
-                className="h-10"
-                value={form[field]}
-                aria-describedby={error ? "shift-error" : undefined}
-                aria-invalid={error !== null}
-                onChange={(event) => update(field, event.target.value)}
-              />
+              {type === "date" ? (
+                <DatePicker
+                  id={`shift-${field}`}
+                  value={form[field]}
+                  aria-describedby={error ? "shift-error" : undefined}
+                  aria-invalid={error !== null}
+                  onChange={(value) => update(field, value)}
+                />
+              ) : (
+                <Input
+                  id={`shift-${field}`}
+                  name={field}
+                  type={type}
+                  required
+                  className="h-10"
+                  value={form[field]}
+                  aria-describedby={error ? "shift-error" : undefined}
+                  aria-invalid={error !== null}
+                  onChange={(event) => update(field, event.target.value)}
+                />
+              )}
             </div>
           ))}
         </div>
