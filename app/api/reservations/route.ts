@@ -1,10 +1,33 @@
 import { NextResponse } from "next/server";
 import { unstable_cache, revalidateTag } from "next/cache";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/index";
-import { reservations } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { floorTables, reservations } from "@/lib/db/schema";
 import { isAuthenticated } from "@/lib/auth/jwt";
+import {
+  findBookingConflict,
+  findTableAssignmentConflict,
+  isActiveReservation,
+} from "@/lib/reservations/conflicts";
+import type { FloorTable } from "@/types/Floor";
+import type { Reservation } from "@/types/Reservation";
+
+class BookingConflictError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+  ) {
+    super(message);
+    this.name = "BookingConflictError";
+  }
+}
+
+class ReservationNotFoundError extends Error {
+  constructor() {
+    super("Reservation not found");
+    this.name = "ReservationNotFoundError";
+  }
+}
 
 export const RESERVATIONS_CACHE_TAG = "reservations";
 
@@ -47,6 +70,36 @@ export async function POST(request: Request) {
 
     // Use db transactions
     const newRes = await db.transaction(async (tx) => {
+      const [sameDayActive, allTables] = await Promise.all([
+        tx
+          .select()
+          .from(reservations)
+          .where(
+            and(
+              eq(reservations.date, date),
+              inArray(reservations.status, ["booked", "seated"]),
+            ),
+          ),
+        tx.select().from(floorTables),
+      ]);
+
+      const conflict = findBookingConflict({
+        reservations: sameDayActive as unknown as Reservation[],
+        tables: allTables as unknown as FloorTable[],
+        candidate: {
+          name: String(name ?? ""),
+          phone: phone ? String(phone) : "",
+          party: Number(party),
+          date,
+          time,
+          tableId: body.tableId ?? null,
+        },
+      });
+
+      if (conflict) {
+        throw new BookingConflictError(conflict.message, conflict.kind);
+      }
+
       const [reservation] = await tx
         .insert(reservations)
         .values({
@@ -57,7 +110,7 @@ export async function POST(request: Request) {
           time,
           notes: notes || "",
           status: "booked",
-          tableId: null,
+          tableId: body.tableId ?? null,
         })
         .returning();
 
@@ -69,6 +122,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, reservation: newRes });
   } catch (error: any) {
+    if (error instanceof BookingConflictError) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: error.code },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
       { success: false, error: error.message },
       { status: 500 },
@@ -105,6 +164,78 @@ export async function PUT(request: Request) {
 
     // Use db transaction
     const updated = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(reservations)
+        .where(eq(reservations.id, id))
+        .limit(1);
+
+      if (!existing) {
+        throw new ReservationNotFoundError();
+      }
+
+      const mergedStatus = patch.status ?? existing.status;
+      const mergedDate = patch.date ?? existing.date;
+      const mergedTime = patch.time ?? existing.time;
+      const mergedName = patch.name ?? existing.name;
+      const mergedPhone = patch.phone ?? existing.phone;
+      const mergedParty =
+        patch.party !== undefined ? Number(patch.party) : existing.party;
+      const mergedTableId =
+        patch.tableId !== undefined ? patch.tableId : existing.tableId;
+
+      const isTableAssignmentOnly =
+        patch.tableId !== undefined &&
+        patch.name === undefined &&
+        patch.phone === undefined &&
+        patch.party === undefined &&
+        patch.date === undefined &&
+        patch.time === undefined &&
+        patch.status === undefined;
+
+      if (isActiveReservation({ status: mergedStatus })) {
+        const [sameDayActive, allTables] = await Promise.all([
+          tx
+            .select()
+            .from(reservations)
+            .where(
+              and(
+                eq(reservations.date, mergedDate),
+                inArray(reservations.status, ["booked", "seated"]),
+              ),
+            ),
+          tx.select().from(floorTables),
+        ]);
+
+        const conflict = isTableAssignmentOnly
+          ? findTableAssignmentConflict({
+              reservations: sameDayActive as unknown as Reservation[],
+              tables: allTables as unknown as FloorTable[],
+              tableId: mergedTableId,
+              date: String(mergedDate),
+              time: String(mergedTime),
+              party: mergedParty,
+              excludeId: id,
+            })
+          : findBookingConflict({
+              reservations: sameDayActive as unknown as Reservation[],
+              tables: allTables as unknown as FloorTable[],
+              candidate: {
+                name: String(mergedName),
+                phone: String(mergedPhone ?? ""),
+                party: mergedParty,
+                date: String(mergedDate),
+                time: String(mergedTime),
+                tableId: mergedTableId,
+              },
+              excludeId: id,
+            });
+
+        if (conflict) {
+          throw new BookingConflictError(conflict.message, conflict.kind);
+        }
+      }
+
       const [reservation] = await tx
         .update(reservations)
         .set(updateData)
@@ -119,6 +250,18 @@ export async function PUT(request: Request) {
 
     return NextResponse.json({ success: true, reservation: updated });
   } catch (error: any) {
+    if (error instanceof ReservationNotFoundError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 404 },
+      );
+    }
+    if (error instanceof BookingConflictError) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: error.code },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
       { success: false, error: error.message },
       { status: 500 },

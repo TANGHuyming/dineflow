@@ -18,6 +18,14 @@ import {
   updateReservationApi,
 } from "@/lib/api/reservations";
 import { createNotificationApi } from "@/lib/api/notifications";
+import {
+  findBookingConflict,
+  findTableAssignmentConflict,
+  findTableConflict,
+  getTimeSlotAvailability,
+  type BookingConflict,
+  type TimeSlotAvailability,
+} from "@/lib/reservations/conflicts";
 import { formatDate, formatTime } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -31,8 +39,6 @@ export const STATUS_LABEL: Record<ReservationStatus, string> = {
   cancelled: "Cancelled",
   "no-show": "No-show",
 };
-
-const HOLD_MINUTES = 90;
 
 function toISO(d: Date) {
   const y = d.getFullYear();
@@ -48,14 +54,6 @@ export function addDays(iso: string, n: number) {
   return toISO(new Date(y, m - 1, d + n));
 }
 
-const toMinutes = (hhmm: string) => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-};
-
-const isActive = (r: Reservation) =>
-  r.status === "booked" || r.status === "seated";
-
 /* ------------------------------------------------------------------ */
 /* Context                                                             */
 /* ------------------------------------------------------------------ */
@@ -63,7 +61,7 @@ type ReservationContextValue = {
   reservations: Reservation[];
   loading: boolean;
   addReservation: (input: ReservationInput) => Promise<Reservation | void>;
-  updateReservation: (id: string, input: ReservationInput) => Promise<void>;
+  updateReservation: (id: string, input: ReservationInput) => Promise<boolean>;
   assignTable: (id: string, tableId: string | null) => Promise<void>;
   seatReservation: (id: string) => Promise<void>;
   completeReservation: (id: string) => Promise<void>;
@@ -77,6 +75,23 @@ type ReservationContextValue = {
     time: string,
     excludeId?: string,
   ) => Reservation | undefined;
+  checkBookingConflict: (
+    candidate: {
+      name: string;
+      phone?: string;
+      party: number;
+      date: string;
+      time: string;
+      tableId?: string | null;
+    },
+    excludeId?: string,
+  ) => BookingConflict | null;
+  getSlotAvailability: (
+    date: string,
+    time: string,
+    party: number,
+    excludeId?: string,
+  ) => TimeSlotAvailability | null;
   loadData: () => Promise<void>;
 };
 
@@ -99,21 +114,31 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const conflictIn = (
-    list: Reservation[],
-    tableId: string,
-    date: string,
-    time: string,
-    excludeId?: string,
+  const checkBookingConflict: ReservationContextValue["checkBookingConflict"] = (
+    candidate,
+    excludeId,
   ) =>
-    list.find(
-      (r) =>
-        r.id !== excludeId &&
-        r.tableId === tableId &&
-        isActive(r) &&
-        r.date === date &&
-        Math.abs(toMinutes(r.time) - toMinutes(time)) < HOLD_MINUTES,
-    );
+    findBookingConflict({
+      reservations,
+      tables,
+      candidate,
+      excludeId,
+    });
+
+  const getSlotAvailability: ReservationContextValue["getSlotAvailability"] = (
+    date,
+    time,
+    party,
+    excludeId,
+  ) =>
+    getTimeSlotAvailability({
+      reservations,
+      tables,
+      date,
+      time,
+      party,
+      excludeId,
+    });
 
   function releaseIfUnheld(tableId: string, list: Reservation[]) {
     const table = tables.find((t) => t.id === tableId);
@@ -126,6 +151,12 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
   }
 
   const addReservation = async (input: ReservationInput) => {
+    const conflict = checkBookingConflict(input);
+    if (conflict) {
+      toast.error(conflict.message);
+      return;
+    }
+
     const tempId = `temp-${Date.now()}`;
     const optimistic: Reservation = {
       ...input,
@@ -161,20 +192,13 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
 
   const updateReservation = async (id: string, input: ReservationInput) => {
     const current = reservations.find((r) => r.id === id);
-    if (!current) return;
+    if (!current) return false;
 
-    let tableId = current.tableId;
-    if (tableId) {
-      const table = tables.find((t) => t.id === tableId);
-      const tooSmall = !table || table.seats < input.party;
-      const clash = conflictIn(
-        reservations,
-        tableId,
-        input.date,
-        input.time,
-        id,
-      );
-      if (tooSmall || clash) tableId = null;
+    const tableId = current.tableId;
+    const conflict = checkBookingConflict({ ...input, tableId }, id);
+    if (conflict) {
+      toast.error(conflict.message);
+      return false;
     }
 
     setReservations((prev) =>
@@ -197,6 +221,7 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
       });
 
       toast.success(`Reservation for ${input.name} updated successfully.`);
+      return true;
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -204,12 +229,30 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
           : "Failed to update reservation.",
       );
       loadData();
+      return false;
     }
   };
 
   const assignTable = async (id: string, tableId: string | null) => {
     const current = reservations.find((r) => r.id === id);
     if (!current) return;
+
+    if (tableId) {
+      const conflict = findTableAssignmentConflict({
+        reservations,
+        tables,
+        tableId,
+        date: current.date,
+        time: current.time,
+        party: current.party,
+        excludeId: id,
+      });
+      if (conflict) {
+        toast.error(conflict.message);
+        return;
+      }
+    }
+
     const previous = current.tableId;
 
     setReservations((prev) =>
@@ -354,7 +397,9 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
     completeReservation,
     cancelReservation,
     tableConflict: (tableId, date, time, excludeId) =>
-      conflictIn(reservations, tableId, date, time, excludeId),
+      findTableConflict(reservations, tableId, date, time, excludeId),
+    checkBookingConflict,
+    getSlotAvailability,
     loadData,
   };
 
