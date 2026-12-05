@@ -99,6 +99,8 @@ export default function NotificationsView() {
   const {
     notifications,
     unreadCount,
+    isPolling,
+    secondsUntilPoll,
     markRead,
     markAllRead,
     refresh,
@@ -208,15 +210,26 @@ export default function NotificationsView() {
           </TabsList>
 
           <div className="flex items-center gap-2">
+            <span
+              className="hidden items-center gap-1.5 text-xs tabular-nums text-muted-foreground sm:inline-flex"
+              aria-live="polite"
+            >
+              {isPolling || refreshing
+                ? "Syncing..."
+                : `Next sync in ${secondsUntilPoll}s`}
+            </span>
             <Button
               variant="outline"
               size="sm"
               className="cursor-pointer"
-              disabled={refreshing}
+              disabled={refreshing || isPolling}
               onClick={handleRefresh}
             >
               <RefreshCw
-                className={cn("size-4", refreshing && "animate-spin")}
+                className={cn(
+                  "size-4",
+                  (refreshing || isPolling) && "animate-spin",
+                )}
               />
               Refresh
             </Button>

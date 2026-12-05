@@ -15,12 +15,16 @@ export function useNotifications({
 }: { intervalMs?: number; enabled?: boolean; userId?: string } = {}) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const totalSeconds = Math.max(1, Math.ceil(intervalMs / 1000));
+  const [isPolling, setIsPolling] = useState(false);
+  const [secondsUntilPoll, setSecondsUntilPoll] = useState(totalSeconds);
   const inFlight = useRef(false);
   const limit = useRef(10);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return; // skip if the last request is still running
     inFlight.current = true;
+    setIsPolling(true);
     try {
       const data = await getNotificationsApi({
         limit: limit.current,
@@ -31,18 +35,23 @@ export function useNotifications({
       console.error("Failed to fetch notifications", err);
     } finally {
       inFlight.current = false;
+      setIsPolling(false);
+      setSecondsUntilPoll(totalSeconds);
     }
-  }, []);
+  }, [totalSeconds]);
 
   useEffect(() => {
     if (!enabled) {
       setNotifications([]);
       setUnreadCount(0);
+      setIsPolling(false);
+      setSecondsUntilPoll(totalSeconds);
       return;
     }
 
     setNotifications([]);
     setUnreadCount(0);
+    setSecondsUntilPoll(totalSeconds);
     refresh();
 
     const tick = () => {
@@ -50,13 +59,18 @@ export function useNotifications({
     };
 
     const id = setInterval(tick, intervalMs);
+    const countdownId = setInterval(() => {
+      if (document.visibilityState !== "visible" || inFlight.current) return;
+      setSecondsUntilPoll((s) => (s > 1 ? s - 1 : totalSeconds));
+    }, 1000);
     document.addEventListener("visibilitychange", tick); // catch up on tab focus
 
     return () => {
       clearInterval(id);
+      clearInterval(countdownId);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [enabled, intervalMs, refresh, userId]);
+  }, [enabled, intervalMs, refresh, totalSeconds, userId]);
 
   const markRead = useCallback(
     async (id: string) => {
@@ -103,6 +117,8 @@ export function useNotifications({
   return {
     notifications,
     unreadCount,
+    isPolling,
+    secondsUntilPoll,
     markRead,
     markAllRead,
     refresh,
