@@ -13,21 +13,21 @@ const columns = [
   {
     status: "pending",
     title: "Placed",
-    borderClass: "border-l-[#54a0e8]",
+    borderClass: "border-l-sky-500",
     actionLabel: "Start preparing",
     nextStatus: "preparing",
   },
   {
     status: "preparing",
     title: "Preparing",
-    borderClass: "border-l-[#e3a83e]",
+    borderClass: "border-l-amber-500",
     actionLabel: "Mark ready",
     nextStatus: "ready",
   },
   {
     status: "ready",
     title: "Ready",
-    borderClass: "border-l-[#46c08a]",
+    borderClass: "border-l-emerald-500",
     actionLabel: "Mark served",
     nextStatus: "completed",
   },
@@ -135,11 +135,12 @@ export default function KitchenView() {
   }
 
   return (
-    <section className="min-h-screen space-y-6 rounded-xl bg-background p-4 text-foreground sm:p-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]">
+    <section className="min-h-screen space-y-6 bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px]">
+      <h1 className="sr-only">Kitchen display</h1>
       <header className="flex items-center justify-between gap-4">
         <span
           role="status"
-          className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm font-medium text-muted-foreground dark:bg-[#212b32] dark:text-[#9eb0ba]"
+          className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm font-medium text-muted-foreground"
         >
           {openCount} open
         </span>
@@ -186,7 +187,7 @@ export default function KitchenView() {
                 className="mb-4 flex items-center gap-2 text-sm font-medium text-muted-foreground"
               >
                 {column.title}
-                <span className="font-normal dark:text-[#687b87]">
+                <span className="font-normal">
                   {columnTickets.length}
                 </span>
               </h2>
@@ -204,14 +205,8 @@ export default function KitchenView() {
                       key={ticket.id}
                       aria-labelledby={"kitchen-" + ticket.id}
                       className={cn(
-                        "w-full space-y-5 rounded-lg border border-l-4 bg-card p-5 text-card-foreground dark:border-[#26323a] dark:bg-[#141b1f] dark:text-[#e9f0f3]",
-                        // Keep the status edge after the dark border color.
+                        "w-full space-y-5 rounded-lg border border-l-4 bg-card p-5 text-card-foreground",
                         column.borderClass,
-                        column.status === "pending" &&
-                          "dark:border-l-[#54a0e8]",
-                        column.status === "preparing" &&
-                          "dark:border-l-[#e3a83e]",
-                        column.status === "ready" && "dark:border-l-[#46c08a]",
                       )}
                     >
                       <header className="flex items-start justify-between gap-3">
@@ -232,8 +227,8 @@ export default function KitchenView() {
                           className={cn(
                             "shrink-0 font-mono text-3xl leading-none font-semibold tracking-tighter tabular-nums",
                             isOverdue
-                              ? "text-[#c2452e] dark:text-[#f2604a]"
-                              : "text-muted-foreground dark:text-[#9eb0ba]",
+                              ? "text-destructive"
+                              : "text-muted-foreground",
                           )}
                         >
                           {formatElapsedTime(seconds)}
@@ -256,7 +251,7 @@ export default function KitchenView() {
                       })}
 
                       {ticket.notes && (
-                        <p className="whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground dark:text-[#9eb0ba]">
+                        <p className="whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">
                           Notes: {ticket.notes}
                         </p>
                       )}
@@ -273,7 +268,7 @@ export default function KitchenView() {
                         onClick={() =>
                           updateTicketStatus(ticket.id, column.nextStatus)
                         }
-                        className="h-11 w-full text-base font-normal text-muted-foreground dark:border-[#26323a] dark:bg-[#1a2228] dark:text-[#9eb0ba] dark:hover:bg-[#212b32]"
+                        className="h-11 w-full text-base font-normal text-muted-foreground"
                       >
                         {savingId === ticket.id
                           ? "Saving…"

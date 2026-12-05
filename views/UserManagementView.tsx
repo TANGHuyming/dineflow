@@ -25,6 +25,8 @@ import UserActionsComponent from "@/components/user/UserActionsComponent";
 import UserFormComponent from "@/components/user/UserFormComponent";
 
 import StatusBadgeComponent from "@/components/StatusBadgeComponent";
+import ViewToggleComponent from "@/components/ViewToggleComponent";
+import PaginationFooterComponent from "@/components/PaginationFooterComponent";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -46,7 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LayoutGrid, List, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
 export default function UserManagementView() {
   const {
@@ -162,12 +164,6 @@ export default function UserManagementView() {
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * PAGE_SIZE;
   const pageRows = rows.slice(start, start + PAGE_SIZE);
-
-  const firstPageBtn = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
-  const pageButtons = Array.from(
-    { length: Math.min(5, pageCount) },
-    (_, index) => firstPageBtn + index,
-  );
 
   const handleSubmit = async (input: {
     name: string;
@@ -299,6 +295,7 @@ export default function UserManagementView() {
 
   return (
     <div className="bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-size-[24px_24px] min-h-screen">
+      <h1 className="sr-only">User management</h1>
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(String(value))}
@@ -396,30 +393,7 @@ export default function UserManagementView() {
                 </Button>
               )}
 
-              <div
-                role="group"
-                aria-label="View"
-                className="flex items-center rounded-lg border bg-muted p-0.5"
-              >
-                {(
-                  [
-                    { key: "list", label: "List view", icon: List },
-                    { key: "card", label: "Card view", icon: LayoutGrid },
-                  ] as const
-                ).map(({ key, label, icon: Icon }) => (
-                  <Button
-                    key={key}
-                    variant={view === key ? "default" : "ghost"}
-                    size="icon"
-                    className="size-7"
-                    aria-label={label}
-                    aria-pressed={view === key}
-                    onClick={() => setView(key)}
-                  >
-                    <Icon className="size-4" />
-                  </Button>
-                ))}
-              </div>
+              <ViewToggleComponent view={view} onChange={setView} />
             </div>
           </div>
 
@@ -538,10 +512,10 @@ export default function UserManagementView() {
                   className="flex flex-col gap-4 rounded-xl border bg-card p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div
                         className={cn(
-                          "flex size-10 items-center justify-center rounded-full text-sm font-medium text-white",
+                          "flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-medium text-white",
                           AVATAR_COLORS[
                             Math.abs(
                               user.name
@@ -556,6 +530,14 @@ export default function UserManagementView() {
                       >
                         {getInitials(user.name)}
                       </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">
+                          {user.name}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {user.email}
+                        </div>
+                      </div>
                     </div>
 
                     <StatusBadgeComponent
@@ -566,10 +548,8 @@ export default function UserManagementView() {
                   </div>
 
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        {user.email}
-                      </span>
+                    <div className="text-xs text-muted-foreground">
+                      {user.phone.length ? user.phone : "N/A"}
                     </div>
 
                     <div className="flex items-center justify-between">
@@ -599,54 +579,12 @@ export default function UserManagementView() {
             </div>
           )}
 
-          {rows.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-              <span className="tabular-nums">
-                Showing {start + 1}–{start + pageRows.length} of {rows.length}
-              </span>
-              {pageCount > 1 && (
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="size-8"
-                    disabled={currentPage === 1}
-                    onClick={() => setPage(currentPage - 1)}
-                    aria-label="Previous page"
-                  >
-                    ‹
-                  </Button>
-                  {pageButtons.map((pageNumber) => (
-                    <Button
-                      key={pageNumber}
-                      variant={
-                        pageNumber === currentPage ? "default" : "outline"
-                      }
-                      size="icon"
-                      className="size-8"
-                      onClick={() => setPage(pageNumber)}
-                      aria-label={`Page ${pageNumber}`}
-                      aria-current={
-                        pageNumber === currentPage ? "page" : undefined
-                      }
-                    >
-                      {pageNumber}
-                    </Button>
-                  ))}
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="size-8"
-                    disabled={currentPage === pageCount}
-                    onClick={() => setPage(currentPage + 1)}
-                    aria-label="Next page"
-                  >
-                    ›
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
+          <PaginationFooterComponent
+            page={currentPage}
+            pageSize={PAGE_SIZE}
+            total={rows.length}
+            onPageChange={setPage}
+          />
         </TabsContent>
 
         <TabsContent value="roles" className="mt-0">

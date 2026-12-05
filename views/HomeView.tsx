@@ -137,11 +137,12 @@ export default function HomeView() {
           <h1 className="text-2xl font-semibold tracking-tight">{greeting}</h1>
           <p className="min-h-5 text-sm text-muted-foreground">{date}</p>
         </div>
-        <Button>
-          <Link href="/order" className="flex items-center gap-1.5">
-            <span>New Order</span>
-            <ArrowRight className="size-4" />
-          </Link>
+        <Button
+          nativeButton={false}
+          render={<Link href="/order" className="flex items-center gap-1.5" />}
+        >
+          <span>New Order</span>
+          <ArrowRight className="size-4" />
         </Button>
       </div>
 
@@ -429,8 +430,13 @@ export default function HomeView() {
                 <CardTitle className="text-base">Running low</CardTitle>
                 <CardDescription>Below par level.</CardDescription>
               </div>
-              <Button variant="ghost" size="sm">
-                <Link href="/inventory">Inventory</Link>
+              <Button
+                variant="ghost"
+                size="sm"
+                nativeButton={false}
+                render={<Link href="/inventory" />}
+              >
+                Inventory
               </Button>
             </CardHeader>
             <CardContent>
