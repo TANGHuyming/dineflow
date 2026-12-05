@@ -588,3 +588,46 @@ test("edits and deletes an overnight shift through its existing ID", async () =>
     confirm.mockRestore();
   }
 });
+
+test("displays field-level validation errors on the matching shift inputs", async () => {
+  mockFetch.mockImplementation(async () => response(schedule));
+  render(<SchedulingView initialNow={initialNow} />);
+  await screen.findByText(/Overnight/);
+  fireEvent.click(screen.getByRole("button", { name: "Add shift" }));
+  const dialog = screen.getByRole("dialog");
+
+  fireEvent.change(within(dialog).getByLabelText("Employee"), {
+    target: { value: "" },
+  });
+  fireEvent.change(within(dialog).getByLabelText("End time"), {
+    target: { value: "09:00" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add shift" }));
+
+  expect(within(dialog).getByLabelText("Employee")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  expect(within(dialog).getByLabelText("Start time")).toHaveAttribute(
+    "aria-invalid",
+    "false",
+  );
+  expect(within(dialog).getByText("Choose an active employee.")).toBeInTheDocument();
+
+  fireEvent.change(within(dialog).getByLabelText("Employee"), {
+    target: { value: "worker-1" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add shift" }));
+
+  expect(within(dialog).getByLabelText("End time")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  expect(within(dialog).getByLabelText("Start time")).toHaveAttribute(
+    "aria-invalid",
+    "false",
+  );
+  expect(
+    within(dialog).getByText(/The end must be after the start/),
+  ).toBeInTheDocument();
+});
