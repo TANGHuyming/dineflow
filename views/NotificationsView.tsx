@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { useNotifications } from "@/hooks/useNotifications";
+import { useAuth } from "@/stores/AuthStore";
 import type { Notification } from "@/types/Notification";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -94,6 +95,7 @@ function formatTypeText(type: string) {
 }
 
 export default function NotificationsView() {
+  const { user } = useAuth();
   const {
     notifications,
     unreadCount,
@@ -101,7 +103,10 @@ export default function NotificationsView() {
     markAllRead,
     refresh,
     loadMoreNotifications,
-  } = useNotifications();
+  } = useNotifications({
+    enabled: !!user && user.role?.toLowerCase() !== "guest",
+    userId: user?.id,
+  });
 
   const [tab, setTab] = useState<"all" | "unread" | "read">("all");
   const [query, setQuery] = useState("");

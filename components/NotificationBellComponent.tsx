@@ -64,7 +64,8 @@ export default function NotificationBell() {
   const { notifications, unreadCount, markRead, markAllRead } =
     useNotifications({
       intervalMs: 5000,
-      enabled: !!user && user.role !== "guest",
+      enabled: !!user && user.role?.toLowerCase() !== "guest",
+      userId: user?.id,
     });
 
   const seeMoreNotifications = () => {

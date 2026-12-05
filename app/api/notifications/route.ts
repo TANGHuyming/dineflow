@@ -1,13 +1,26 @@
 import { NextResponse } from "next/server";
-import { count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { notifications, notificationTypeEnum } from "@/lib/db/schema";
-import { isAuthenticated } from "@/lib/auth/jwt";
+import {
+  notifications,
+  notificationTypeEnum,
+  notificationUsers,
+} from "@/lib/db/schema";
+import { createNotifications } from "@/lib/db/notifications";
+import { getActiveUser } from "@/lib/auth/active-user";
 
 export async function GET(req: Request) {
-  if (!(await isAuthenticated())) {
+  const user = await getActiveUser();
+  if (!user) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
+  if (user.role?.toLowerCase() === "guest") {
+    return NextResponse.json({
+      notifications: [],
+      unreadCount: 0,
+    });
   }
 
   const { searchParams } = new URL(req.url);
@@ -19,20 +32,40 @@ export async function GET(req: Request) {
 
   const where =
     status === "unread" || status === "read"
-      ? eq(notifications.status, status)
-      : undefined;
+      ? and(
+          eq(notificationUsers.userId, user.id),
+          eq(notificationUsers.status, status),
+        )
+      : eq(notificationUsers.userId, user.id);
 
   const [rows, [unread]] = await Promise.all([
     db
-      .select()
-      .from(notifications)
+      .select({
+        id: notifications.id,
+        title: notifications.title,
+        message: notifications.message,
+        type: notifications.type,
+        status: notificationUsers.status,
+        createdAt: notifications.createdAt,
+        updatedAt: notifications.updatedAt,
+      })
+      .from(notificationUsers)
+      .innerJoin(
+        notifications,
+        eq(notificationUsers.notificationId, notifications.id),
+      )
       .where(where)
       .orderBy(desc(notifications.createdAt))
       .limit(limit),
     db
       .select({ value: count() })
-      .from(notifications)
-      .where(eq(notifications.status, "unread")),
+      .from(notificationUsers)
+      .where(
+        and(
+          eq(notificationUsers.userId, user.id),
+          eq(notificationUsers.status, "unread"),
+        ),
+      ),
   ]);
 
   return NextResponse.json({
@@ -43,7 +76,8 @@ export async function GET(req: Request) {
 
 // Create new notification
 export async function POST(req: Request) {
-  if (!(await isAuthenticated())) {
+  const user = await getActiveUser();
+  if (!user) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
@@ -76,27 +110,30 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, errors }, { status: 400 });
   }
 
-  const [created] = await db
-    .insert(notifications)
-    .values({ title, message, type })
-    .returning();
+  const [created] = await createNotifications([{ title, message, type }]);
 
   return NextResponse.json(
-    { success: true, notification: created },
+    { success: true, notification: { ...created, status: "unread" } },
     { status: 201 },
   );
 }
 
 // Mark all as read
 export async function PATCH() {
-  if (!(await isAuthenticated())) {
+  const user = await getActiveUser();
+  if (!user) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
   await db
-    .update(notifications)
+    .update(notificationUsers)
     .set({ status: "read" })
-    .where(eq(notifications.status, "unread"));
+    .where(
+      and(
+        eq(notificationUsers.userId, user.id),
+        eq(notificationUsers.status, "unread"),
+      ),
+    );
 
   return NextResponse.json({ success: true });
 }

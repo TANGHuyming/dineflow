@@ -11,6 +11,7 @@ import {
   index,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -362,6 +363,23 @@ export const notifications = pgTable("notifications", {
   title: varchar("title", { length: 255 }).notNull(),
   message: text("message").notNull(),
   type: notificationTypeEnum().notNull(),
-  status: notificationStatusEnum().notNull().default("unread"),
   ...timestamps,
 });
+
+export const notificationUsers = pgTable(
+  "notification_users",
+  {
+    notificationId: uuid("notification_id")
+      .notNull()
+      .references(() => notifications.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: notificationStatusEnum().notNull().default("unread"),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.notificationId, t.userId] }),
+    index("notification_users_user_status_idx").on(t.userId, t.status),
+  ],
+);

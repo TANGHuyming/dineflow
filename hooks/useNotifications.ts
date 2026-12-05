@@ -11,7 +11,8 @@ import type { Notification } from "@/types/Notification";
 export function useNotifications({
   intervalMs = 5000,
   enabled = true,
-}: { intervalMs?: number; enabled?: boolean } = {}) {
+  userId,
+}: { intervalMs?: number; enabled?: boolean; userId?: string } = {}) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const inFlight = useRef(false);
@@ -34,8 +35,14 @@ export function useNotifications({
   }, []);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
 
+    setNotifications([]);
+    setUnreadCount(0);
     refresh();
 
     const tick = () => {
@@ -49,7 +56,7 @@ export function useNotifications({
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [enabled, intervalMs, refresh]);
+  }, [enabled, intervalMs, refresh, userId]);
 
   const markRead = useCallback(
     async (id: string) => {

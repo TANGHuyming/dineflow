@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_cache, revalidateTag } from "next/cache";
 import { db } from "@/lib/db/index";
+import { createNotifications } from "@/lib/db/notifications";
 import {
   orders,
   orderItems,
@@ -8,7 +9,6 @@ import {
   menuInventoryItems,
   inventoryItems,
   billPaymentOrders,
-  notifications,
 } from "@/lib/db/schema";
 import { eq, desc, inArray, sql } from "drizzle-orm";
 import { getCancellationBlockReason } from "@/lib/db/order-cancellation";
@@ -276,7 +276,7 @@ export async function POST(request: Request) {
       }
 
       if (alerts.length > 0) {
-        await tx.insert(notifications).values(alerts);
+        await createNotifications(alerts, tx);
       }
 
       const [saved] = await tx

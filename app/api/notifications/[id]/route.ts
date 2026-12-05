@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { notifications } from "@/lib/db/schema";
-import { isAuthenticated } from "@/lib/auth/jwt";
+import { notificationUsers } from "@/lib/db/schema";
+import { getActiveUser } from "@/lib/auth/active-user";
 
 // Mark one as read
 export async function PATCH(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (!(await isAuthenticated())) {
+  const user = await getActiveUser();
+  if (!user) {
     return NextResponse.json(
       { success: false, error: "Unauthorized" },
       { status: 401 },
@@ -18,10 +19,15 @@ export async function PATCH(
 
   const { id } = await params;
   const [updated] = await db
-    .update(notifications)
+    .update(notificationUsers)
     .set({ status: "read" })
-    .where(eq(notifications.id, id))
-    .returning({ id: notifications.id });
+    .where(
+      and(
+        eq(notificationUsers.notificationId, id),
+        eq(notificationUsers.userId, user.id),
+      ),
+    )
+    .returning({ id: notificationUsers.notificationId });
 
   if (!updated) {
     return NextResponse.json(
