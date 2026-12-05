@@ -12,6 +12,7 @@ import { formatTime } from "@/lib/utils";
 import FieldComponent from "@/components/FieldComponent";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { DialogFooter, DialogClose } from "@/components/ui/dialog";
 
 export default function ReservationFormComponent({
@@ -140,12 +141,11 @@ export default function ReservationFormComponent({
           />
         </FieldComponent>
         <FieldComponent id="date" label="Date" error={errors.date}>
-          <Input
+          <DatePicker
             id="date"
-            type="date"
             value={form.date}
             aria-invalid={!!errors.date}
-            onChange={(e) => set("date", e.target.value)}
+            onChange={(value) => set("date", value)}
           />
         </FieldComponent>
         <FieldComponent id="time" label="Time" error={errors.time}>
