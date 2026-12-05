@@ -85,15 +85,15 @@ type InventoryContextValue = {
   loadSuppliersPage: (params: SuppliersQueryParams) => Promise<void>;
   loadMenuPage: (params: MenuQueryParams) => Promise<void>;
 
-  addItem: (input: ItemInput) => Promise<void>;
-  updateItem: (id: string, input: ItemInput) => Promise<void>;
-  removeItem: (id: string) => Promise<void>;
-  addSupplier: (supplier: Omit<Supplier, "id">) => Promise<void>;
-  updateSupplier: (id: string, supplier: Partial<Supplier>) => Promise<void>;
-  removeSupplier: (id: string) => Promise<void>;
-  addMenuItem: (item: MenuItem) => Promise<void>;
-  updateMenuItem: (id: string, item: MenuItem) => Promise<void>;
-  removeMenuItem: (id: string) => Promise<void>;
+  addItem: (input: ItemInput) => Promise<boolean>;
+  updateItem: (id: string, input: ItemInput) => Promise<boolean>;
+  removeItem: (id: string) => Promise<boolean>;
+  addSupplier: (supplier: Omit<Supplier, "id">) => Promise<boolean>;
+  updateSupplier: (id: string, supplier: Partial<Supplier>) => Promise<boolean>;
+  removeSupplier: (id: string) => Promise<boolean>;
+  addMenuItem: (item: MenuItem) => Promise<boolean>;
+  updateMenuItem: (id: string, item: MenuItem) => Promise<boolean>;
+  removeMenuItem: (id: string) => Promise<boolean>;
 };
 
 const InventoryContext = createContext<InventoryContextValue | null>(null);
@@ -246,12 +246,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         }
 
         toast.success(`Item ${newItem.name} added successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to add item. Please try again.",
         );
+        return false;
       }
     },
     [loadItemsPage, refreshLookups],
@@ -282,12 +284,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         }
 
         toast.success(`Item ${updated.name} updated successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to update item. Please try again.",
         );
+        return false;
       }
     },
     [loadItemsPage, refreshLookups],
@@ -303,12 +307,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         ]);
 
         toast.success(`Item deleted successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to delete item. Please try again.",
         );
+        return false;
       }
     },
     [loadItemsPage, refreshLookups],
@@ -323,12 +329,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
           refreshLookups(),
         ]);
         toast.success(`Supplier ${supplierData.name} added successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to add supplier. Please try again.",
         );
+        return false;
       }
     },
     [loadSuppliersPage, refreshLookups],
@@ -344,12 +352,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         ]);
 
         toast.success(`Supplier updated successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to update supplier. Please try again.",
         );
+        return false;
       }
     },
     [loadSuppliersPage, refreshLookups],
@@ -365,12 +375,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         ]);
 
         toast.success(`Supplier deleted successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to delete supplier. Please try again.",
         );
+        return false;
       }
     },
     [loadSuppliersPage, refreshLookups],
@@ -382,12 +394,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         await saveMenuItemApi(item);
         await loadMenuPage(lastMenuQuery.current);
         toast.success(`Menu item ${item.name} added successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to add menu item. Please try again.",
         );
+        return false;
       }
     },
     [loadMenuPage],
@@ -399,12 +413,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         await updateMenuItemApi({ ...item, id });
         await loadMenuPage(lastMenuQuery.current);
         toast.success(`Menu item ${item.name} updated successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to update menu item. Please try again.",
         );
+        return false;
       }
     },
     [loadMenuPage],
@@ -416,12 +432,14 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         await deleteMenuItemApi(id);
         await loadMenuPage(lastMenuQuery.current);
         toast.success(`Menu item deleted successfully.`);
+        return true;
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
             : "Failed to delete menu item. Please try again.",
         );
+        return false;
       }
     },
     [loadMenuPage],

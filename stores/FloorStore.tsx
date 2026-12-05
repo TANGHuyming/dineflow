@@ -110,6 +110,7 @@ export function FloorProvider({ children }: { children: ReactNode }) {
             : "Failed to add table. Please try again.",
         );
         loadData(); // Revert on failure
+        throw error;
       }
     },
     [tables, loadData],
@@ -149,6 +150,7 @@ export function FloorProvider({ children }: { children: ReactNode }) {
             : "Failed to update table. Please try again.",
         );
         loadData(); // Revert on failure
+        throw error;
       }
     },
     [tables, updateTableLocal, loadData],
@@ -213,6 +215,7 @@ export function FloorProvider({ children }: { children: ReactNode }) {
             : "Failed to delete table. Please try again.",
         );
         loadData();
+        throw error;
       }
     },
     [loadData],

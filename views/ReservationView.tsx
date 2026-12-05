@@ -17,7 +17,7 @@ export default function ReservationsView() {
   useEffect(() => {
     setToday(todayISO());
     loadData();
-  }, []);
+  }, [loadData]);
 
   if (loading) {
     return <ReservationsSkeleton />;

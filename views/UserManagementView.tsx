@@ -78,8 +78,8 @@ export default function UserManagementView() {
   const params = useMemo(() => {
     return {
       q: query.trim() || undefined,
-      status: statusFilter.length > 0 ? statusFilter.join(",") : undefined,
-      role: roleFilter.length > 0 ? roleFilter.join(",") : undefined,
+      status: statusFilter.length === 1 ? statusFilter[0] : undefined,
+      roleId: roleFilter.length === 1 ? roleFilter[0] : undefined,
     };
   }, [query, statusFilter, roleFilter]);
 
@@ -145,8 +145,8 @@ export default function UserManagementView() {
     return users
       .filter((user) => {
         if (statusFilter.length) {
-          if (statusFilter.includes("active") && !user.isActive) return false;
-          if (statusFilter.includes("disabled") && user.isActive) return false;
+          const status = user.isActive ? "active" : "disabled";
+          if (!statusFilter.includes(status)) return false;
         }
         if (roleFilter.length && !roleFilter.includes(user.roleId))
           return false;
@@ -260,9 +260,9 @@ export default function UserManagementView() {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return null;
 
-    return `${formatDate(date.toISOString().split("T")[0])} ${formatTime(
-      date.toTimeString().split(" ")[0].slice(0, 5),
-    )}`;
+    const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const localTime = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    return `${formatDate(localDate)} ${formatTime(localTime)}`;
   };
 
   const onFirstLoad = useRef(true);
@@ -274,24 +274,17 @@ export default function UserManagementView() {
       return;
     }
 
-    if (
-      params.q === undefined &&
-      params.status === undefined &&
-      params.role === undefined
-    ) {
-      return;
-    }
-
     const timer = setTimeout(() => {
       loadData(params, true);
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [query, statusFilter, roleFilter]);
+  }, [params, loadData]);
 
   useEffect(() => {
     loadData(params);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadData]);
 
   if (loading) {
     return <UserManagementSkeleton />;

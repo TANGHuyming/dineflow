@@ -110,7 +110,10 @@ export default function NotificationsView() {
   const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
 
-  const readCount = Math.max(0, notifications.length - unreadCount);
+  const readCount = useMemo(
+    () => notifications.filter((item) => item.status === "read").length,
+    [notifications],
+  );
 
   const availableTypes = useMemo(() => {
     const set = new Set<string>();
