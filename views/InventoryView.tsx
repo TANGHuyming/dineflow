@@ -72,7 +72,13 @@ import {
 const MAX_SIZE_B = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PAGE_SIZE = 10;
-const AVAILABLE_CATEGORIES = ["Starters", "Mains", "Desserts", "Beverages"];
+const AVAILABLE_CATEGORIES = [
+  "Starters",
+  "Mains",
+  "Sides",
+  "Desserts",
+  "Beverages",
+];
 
 export default function InventoryView() {
   const {
@@ -106,7 +112,7 @@ export default function InventoryView() {
     loadData,
   } = useInventory();
 
-  const loading = isInventoryLoading || isTabLoading;
+  const loading = isInventoryLoading;
 
   const [tab, setTab] = useState("items");
   const [view, setView] = useState<"list" | "card">("list");
@@ -230,15 +236,20 @@ export default function InventoryView() {
     setDeleteOpen(true);
   };
 
-  function handleSave(input: ItemInput) {
-    if (editing) void updateItem(editing.id, input);
-    else void addItem(input);
-    setFormOpen(false);
+  async function handleSave(input: ItemInput) {
+    const ok = editing
+      ? await updateItem(editing.id, input)
+      : await addItem(input);
+    if (ok) setFormOpen(false);
   }
 
-  function confirmDelete() {
-    if (deleting) void removeItem(deleting.id);
-    setDeleteOpen(false);
+  async function confirmDelete() {
+    if (!deleting) {
+      setDeleteOpen(false);
+      return;
+    }
+    const ok = await removeItem(deleting.id);
+    if (ok) setDeleteOpen(false);
   }
 
   // Supplier Dialog States
@@ -276,7 +287,7 @@ export default function InventoryView() {
     setSupplierDeleteOpen(true);
   };
 
-  function handleSaveSupplier(e: React.FormEvent) {
+  async function handleSaveSupplier(e: React.FormEvent) {
     e.preventDefault();
     const result = createSupplierSchema().safeParse({
       name: supplierNameInput,
@@ -295,18 +306,20 @@ export default function InventoryView() {
     }
 
     setSupplierErrors({});
-    if (editingSupplier) {
-      void updateSupplier(editingSupplier.id, result.data);
-    } else {
-      void addSupplier(result.data);
-    }
+    const ok = editingSupplier
+      ? await updateSupplier(editingSupplier.id, result.data)
+      : await addSupplier(result.data);
 
-    setSupplierFormOpen(false);
+    if (ok) setSupplierFormOpen(false);
   }
 
-  function confirmDeleteSupplier() {
-    if (deletingSupplier) void removeSupplier(deletingSupplier.id);
-    setSupplierDeleteOpen(false);
+  async function confirmDeleteSupplier() {
+    if (!deletingSupplier) {
+      setSupplierDeleteOpen(false);
+      return;
+    }
+    const ok = await removeSupplier(deletingSupplier.id);
+    if (ok) setSupplierDeleteOpen(false);
   }
 
   // Menu Item Dialog States
@@ -358,7 +371,7 @@ export default function InventoryView() {
     setMenuDeleteOpen(true);
   };
 
-  function handleSaveMenu(e: React.FormEvent) {
+  async function handleSaveMenu(e: React.FormEvent) {
     e.preventDefault();
     const result = createMenuSchema().safeParse({
       name: menuName,
@@ -381,21 +394,26 @@ export default function InventoryView() {
 
     setMenuErrors({});
 
-    if (editingMenu) {
-      void updateMenuItem(editingMenu.id, {
-        id: editingMenu.id,
-        ...result.data,
-      });
-    } else {
-      void addMenuItem({ id: "", ...result.data });
+    const ok = editingMenu
+      ? await updateMenuItem(editingMenu.id, {
+          id: editingMenu.id,
+          ...result.data,
+        })
+      : await addMenuItem({ id: "", ...result.data });
+
+    if (ok) {
+      setMenuFormOpen(false);
+      handleRemoveImage();
     }
-    setMenuFormOpen(false);
-    handleRemoveImage();
   }
 
-  function confirmDeleteMenu() {
-    if (deletingMenu) void removeMenuItem(deletingMenu.id);
-    setMenuDeleteOpen(false);
+  async function confirmDeleteMenu() {
+    if (!deletingMenu) {
+      setMenuDeleteOpen(false);
+      return;
+    }
+    const ok = await removeMenuItem(deletingMenu.id);
+    if (ok) setMenuDeleteOpen(false);
   }
 
   // Helpers

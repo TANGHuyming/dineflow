@@ -460,7 +460,7 @@ export default function HomeView() {
                       <div
                         className="h-full rounded-full bg-primary"
                         style={{
-                          width: `${Math.min(100, (i.onHand / i.par) * 100)}%`,
+                          width: `${i.par > 0 ? Math.min(100, (i.onHand / i.par) * 100) : 0}%`,
                         }}
                       />
                     </div>

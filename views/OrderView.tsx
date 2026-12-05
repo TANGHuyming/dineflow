@@ -91,9 +91,16 @@ export default function OrderView() {
   }
 
   useEffect(() => {
+    const parsed = Number(tableNumber);
+    if (Number.isInteger(parsed) && parsed > 0) {
+      setTable(parsed);
+    }
+  }, [tableNumber]);
+
+  useEffect(() => {
     loadOrder();
     loadFloor();
-  }, []);
+  }, [loadOrder, loadFloor]);
 
   if (loading) {
     return <OrderSkeleton />;

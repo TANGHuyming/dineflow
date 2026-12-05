@@ -136,19 +136,27 @@ export default function FloorPlanView() {
   }
 
   async function handleSave(input: TableInput) {
-    if (editing && editing.id) {
-      await updateTable(editing.id, input);
-    } else {
-      await addTable(input);
+    try {
+      if (editing && editing.id) {
+        await updateTable(editing.id, input);
+      } else {
+        await addTable(input);
+      }
+      setFormOpen(false);
+    } catch {
+      // Error toast is already displayed by FloorStore; keep dialog open.
     }
-    setFormOpen(false);
   }
 
   async function handleRemove() {
-    if (editing && editing.id) {
-      await removeTable(editing.id);
+    try {
+      if (editing && editing.id) {
+        await removeTable(editing.id);
+      }
+      setFormOpen(false);
+    } catch {
+      // Error toast is already displayed by FloorStore; keep dialog open.
     }
-    setFormOpen(false);
   }
 
   /* Dragging (edit mode only) */
@@ -204,7 +212,7 @@ export default function FloorPlanView() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   if (loading) {
     return <FloorplanSkeleton />;
