@@ -16,11 +16,13 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  HelpCircle,
   LayoutGrid,
   List,
   Plus,
 } from "lucide-react";
 import ReservationFormComponent from "@/components/reservation/ReservationFormComponent";
+import ConflictGuideDialogComponent from "@/components/reservation/ConflictGuideDialogComponent";
 import ReservationRowComponent from "@/components/reservation/ReservationRowComponent";
 import CalendarGridComponent from "@/components/reservation/CalendarGridComponent";
 import { Button } from "@/components/ui/button";
@@ -82,6 +84,7 @@ export default function ReservationsBoardComponent({
   const [formOpen, setFormOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [editing, setEditing] = useState<Reservation | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState<Reservation | null>(null);
@@ -360,10 +363,22 @@ export default function ReservationsBoardComponent({
                 ? `Edit ${editing.name}'s reservation`
                 : "Add reservation"}
             </DialogTitle>
-            <DialogDescription>
-              {editing
-                ? "If the new time or party size no longer fits the table, the table is released."
-                : "Assign a table from the list once it's saved."}
+            <DialogDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {editing
+                  ? "If the new time or party size no longer fits the table, the table is released."
+                  : "Assign a table from the list once it's saved."}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+                onClick={() => setGuideOpen(true)}
+              >
+                <HelpCircle className="size-3.5" />
+                Conflict guide
+              </Button>
             </DialogDescription>
           </DialogHeader>
           <ReservationFormComponent
@@ -375,6 +390,12 @@ export default function ReservationsBoardComponent({
           />
         </DialogContent>
       </Dialog>
+
+      {/* Conflict guide dialog */}
+      <ConflictGuideDialogComponent
+        open={guideOpen}
+        onOpenChange={setGuideOpen}
+      />
 
       {/* Cancel dialog */}
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
