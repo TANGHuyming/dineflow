@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, Download, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import AnalyticsSkeleton from "@/components/analytics/AnalyticsSkeleton";
 import SalesChartComponent from "@/components/analytics/SalesChartComponent";
@@ -215,43 +215,39 @@ export default function AnalyticsView({ initialNow }: { initialNow: string }) {
           className="space-y-3 rounded-lg border p-4"
         >
           <div className="flex flex-wrap items-end gap-3">
-            <div className="w-full space-y-2 sm:w-44">
+            <div className="w-full space-y-2 sm:w-48">
               <Label htmlFor="analytics-start-date">Start date</Label>
-              <Input
+              <DatePicker
                 id="analytics-start-date"
-                type="date"
-                required
                 max={today}
                 value={draftDates.startDate}
                 aria-invalid={Boolean(dateError)}
                 aria-describedby={
                   dateError ? "analytics-date-error" : "analytics-date-help"
                 }
-                onChange={(event) => {
+                onChange={(value) => {
                   setDraftDates((current) => ({
                     ...current,
-                    startDate: event.target.value,
+                    startDate: value,
                   }));
                   setDateError(null);
                 }}
               />
             </div>
-            <div className="w-full space-y-2 sm:w-44">
+            <div className="w-full space-y-2 sm:w-48">
               <Label htmlFor="analytics-end-date">End date (inclusive)</Label>
-              <Input
+              <DatePicker
                 id="analytics-end-date"
-                type="date"
-                required
                 max={today}
                 value={draftDates.endDate}
                 aria-invalid={Boolean(dateError)}
                 aria-describedby={
                   dateError ? "analytics-date-error" : "analytics-date-help"
                 }
-                onChange={(event) => {
+                onChange={(value) => {
                   setDraftDates((current) => ({
                     ...current,
-                    endDate: event.target.value,
+                    endDate: value,
                   }));
                   setDateError(null);
                 }}

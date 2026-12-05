@@ -10,6 +10,7 @@ import { createItemSchema } from "@/lib/validation/item";
 
 import FieldComponent from "@/components/FieldComponent";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
@@ -136,11 +137,12 @@ export default function ItemFormComponent({
           label="Expiry date"
           hint="Leave blank if it doesn't expire."
         >
-          <Input
+          <DatePicker
             id="expires"
-            type="date"
+            clearable
+            placeholder="No expiry date"
             value={form.expires}
-            onChange={(e) => set("expires", e.target.value)}
+            onChange={(value) => set("expires", value)}
           />
         </FieldComponent>
 

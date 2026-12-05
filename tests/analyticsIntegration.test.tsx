@@ -152,12 +152,17 @@ test("applies custom dates, validates the range, and blocks exports while dates 
   await screen.findAllByText("Saved dinner");
   fireEvent.click(screen.getByRole("button", { name: "Custom" }));
   await screen.findAllByText("Saved dinner");
-  fireEvent.change(screen.getByLabelText("Start date"), {
-    target: { value: "2026-10-20" },
-  });
-  fireEvent.change(screen.getByLabelText("End date (inclusive)"), {
-    target: { value: "2026-10-21" },
-  });
+  const pickDate = (label: string, day: string) => {
+    fireEvent.click(screen.getByLabelText(label));
+    const dayButton = screen
+      .getAllByRole("button")
+      .find((btn) => btn.hasAttribute("data-day") && btn.textContent === day);
+    if (!dayButton) throw new Error(`Day ${day} not found in calendar`);
+    fireEvent.click(dayButton);
+  };
+
+  pickDate("Start date", "20");
+  pickDate("End date (inclusive)", "21");
   expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Apply dates" }));
   await screen.findByText("No payments recorded for this period.");
@@ -167,9 +172,7 @@ test("applies custom dates, validates the range, and blocks exports while dates 
   expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
 
   const calls = mockFetch.mock.calls.length;
-  fireEvent.change(screen.getByLabelText("End date (inclusive)"), {
-    target: { value: "2026-10-19" },
-  });
+  pickDate("End date (inclusive)", "19");
   fireEvent.click(screen.getByRole("button", { name: "Apply dates" }));
   expect(screen.getByRole("alert")).toHaveTextContent(
     "End date must be on or after start date.",
