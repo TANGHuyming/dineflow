@@ -19,6 +19,7 @@ export function useNotifications({
   const [isPolling, setIsPolling] = useState(false);
   const [secondsUntilPoll, setSecondsUntilPoll] = useState(totalSeconds);
   const inFlight = useRef(false);
+  const remainingRef = useRef(totalSeconds);
   const limit = useRef(10);
 
   const refresh = useCallback(async () => {
@@ -36,6 +37,7 @@ export function useNotifications({
     } finally {
       inFlight.current = false;
       setIsPolling(false);
+      remainingRef.current = totalSeconds;
       setSecondsUntilPoll(totalSeconds);
     }
   }, [totalSeconds]);
@@ -45,32 +47,39 @@ export function useNotifications({
       setNotifications([]);
       setUnreadCount(0);
       setIsPolling(false);
+      remainingRef.current = totalSeconds;
       setSecondsUntilPoll(totalSeconds);
       return;
     }
 
     setNotifications([]);
     setUnreadCount(0);
+    remainingRef.current = totalSeconds;
     setSecondsUntilPoll(totalSeconds);
     refresh();
 
-    const tick = () => {
+    const onVisibilityChange = () => {
       if (document.visibilityState === "visible") refresh();
     };
 
-    const id = setInterval(tick, intervalMs);
     const countdownId = setInterval(() => {
       if (document.visibilityState !== "visible" || inFlight.current) return;
-      setSecondsUntilPoll((s) => (s > 1 ? s - 1 : totalSeconds));
+      remainingRef.current -= 1;
+      if (remainingRef.current <= 0) {
+        remainingRef.current = totalSeconds;
+        setSecondsUntilPoll(0);
+        void refresh();
+      } else {
+        setSecondsUntilPoll(remainingRef.current);
+      }
     }, 1000);
-    document.addEventListener("visibilitychange", tick); // catch up on tab focus
+    document.addEventListener("visibilitychange", onVisibilityChange); // catch up on tab focus
 
     return () => {
-      clearInterval(id);
       clearInterval(countdownId);
-      document.removeEventListener("visibilitychange", tick);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [enabled, intervalMs, refresh, totalSeconds, userId]);
+  }, [enabled, refresh, totalSeconds, userId]);
 
   const markRead = useCallback(
     async (id: string) => {
