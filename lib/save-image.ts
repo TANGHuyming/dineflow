@@ -1,3 +1,4 @@
+import { del, put } from "@vercel/blob";
 import { randomUUID } from "crypto";
 import { mkdir, writeFile, unlink } from "fs/promises";
 import path from "path";
@@ -18,6 +19,16 @@ export async function saveImage(file: File): Promise<string> {
 
   // Generate the name; never trust file.name (path traversal, collisions)
   const filename = `${randomUUID()}${ext}`;
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`menu-items/${filename}`, file, {
+      access: "public",
+      contentType: file.type,
+      addRandomSuffix: false,
+    });
+    return blob.url;
+  }
+
   await mkdir(IMAGE_DIR, { recursive: true });
   await writeFile(
     path.join(IMAGE_DIR, filename),
@@ -28,7 +39,17 @@ export async function saveImage(file: File): Promise<string> {
 }
 
 export async function deleteImage(imagePath?: string | null) {
-  if (!imagePath?.startsWith("/images/")) return;
+  if (!imagePath) return;
+
+  if (
+    process.env.BLOB_READ_WRITE_TOKEN &&
+    imagePath.startsWith("https://")
+  ) {
+    await del(imagePath).catch(() => {});
+    return;
+  }
+
+  if (!imagePath.startsWith("/images/")) return;
   const filename = path.basename(imagePath); // strips any ../
   await unlink(path.join(IMAGE_DIR, filename)).catch(() => {});
 }
