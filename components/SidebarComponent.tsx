@@ -26,6 +26,7 @@ export default function SidebarComponent() {
   const logoutAndRedirect = async () => {
     await logout();
     router.push("/login");
+    router.refresh();
   };
 
   const currentRole = user?.role || "guest";
@@ -44,7 +45,15 @@ export default function SidebarComponent() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/" />}>
+            <SidebarMenuButton
+              size="lg"
+              render={
+                <Link
+                  href="/"
+                  prefetch={currentRole !== "guest" ? undefined : false}
+                />
+              }
+            >
               <div className="border-2 border-dotted flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-md font-semibold text-black">
                 DF
               </div>
