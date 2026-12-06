@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
-import { ROLE_HOME, useAuth } from "@/stores/AuthStore";
+import { resolvePostLoginPath, useAuth } from "@/stores/AuthStore";
 
 /**
  * Wraps the auth pages. If someone who is already signed in opens /login,
@@ -18,7 +18,8 @@ export default function GuestOnlyComponent({
 
   useEffect(() => {
     if (user) {
-      router.replace(ROLE_HOME[user.role.toLowerCase()] ?? "/");
+      const from = new URLSearchParams(window.location.search).get("from");
+      router.replace(resolvePostLoginPath(user.role, from));
       router.refresh();
     }
   }, [user, router]);
