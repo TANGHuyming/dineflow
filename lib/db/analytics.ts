@@ -34,23 +34,25 @@ export async function getSavedAnalytics(
   const until = `${addAnalyticsDays(selection.endDate, 1)}T00:00:00+07:00`;
   // Older receipts saved the order line ID before menuItemId was snapshotted.
   const legacyIds = receipts.flatMap(receipt => receipt.items.filter(item => !item.menuItemId).map(item => item.id));
-  const [catalog, legacyLines, attendance] = await Promise.all([
-    db.select({ id: menuItems.id, name: menuItems.name }).from(menuItems),
-    legacyIds.length ? db.select({ id: orderItems.id, menuItemId: orderItems.menuItemId })
-      .from(orderItems).where(inArray(orderItems.id, legacyIds)) : [],
-    db.select({
-      staffId: users.id, name: users.name, entries: count(staffTimeEntries.id),
-      openEntries: sql`count(${staffTimeEntries.id}) filter (where ${staffTimeEntries.clockedOutAt} is null)`.mapWith(Number),
-      workedSeconds: sql`coalesce(sum(extract(epoch from (
-        least(${staffTimeEntries.clockedOutAt}, ${until}::timestamptz) -
-        greatest(${staffTimeEntries.clockedInAt}, ${from}::timestamptz)
-      ))) filter (where ${staffTimeEntries.clockedOutAt} is not null), 0)`.mapWith(Number),
-    }).from(users).leftJoin(staffTimeEntries, and(
-      eq(users.id, staffTimeEntries.staffId), lt(staffTimeEntries.clockedInAt, new Date(until)),
-      or(isNull(staffTimeEntries.clockedOutAt), gt(staffTimeEntries.clockedOutAt, new Date(from))),
-    )).where(or(eq(users.isActive, true), sql`${staffTimeEntries.id} is not null`))
-      .groupBy(users.id).orderBy(asc(users.name), asc(users.id)),
-  ]);
+  // Run sequentially to avoid holding multiple pool connections concurrently on cold cache loads.
+  const catalog = await db.select({ id: menuItems.id, name: menuItems.name }).from(menuItems);
+  const legacyLines = legacyIds.length
+    ? await db.select({ id: orderItems.id, menuItemId: orderItems.menuItemId })
+        .from(orderItems)
+        .where(inArray(orderItems.id, legacyIds))
+    : [];
+  const attendance = await db.select({
+    staffId: users.id, name: users.name, entries: count(staffTimeEntries.id),
+    openEntries: sql`count(${staffTimeEntries.id}) filter (where ${staffTimeEntries.clockedOutAt} is null)`.mapWith(Number),
+    workedSeconds: sql`coalesce(sum(extract(epoch from (
+      least(${staffTimeEntries.clockedOutAt}, ${until}::timestamptz) -
+      greatest(${staffTimeEntries.clockedInAt}, ${from}::timestamptz)
+    ))) filter (where ${staffTimeEntries.clockedOutAt} is not null), 0)`.mapWith(Number),
+  }).from(users).leftJoin(staffTimeEntries, and(
+    eq(users.id, staffTimeEntries.staffId), lt(staffTimeEntries.clockedInAt, new Date(until)),
+    or(isNull(staffTimeEntries.clockedOutAt), gt(staffTimeEntries.clockedOutAt, new Date(from))),
+  )).where(or(eq(users.isActive, true), sql`${staffTimeEntries.id} is not null`))
+    .groupBy(users.id).orderBy(asc(users.name), asc(users.id));
   const menuIdByLine = new Map(legacyLines.map(line => [line.id, line.menuItemId]));
   const report = createPaidAnalyticsReport(
     receipts.map(receipt => ({

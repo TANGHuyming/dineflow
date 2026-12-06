@@ -100,20 +100,23 @@ const getCachedInventoryPage = unstable_cache(
       };
     }
 
-    const [[{ total }], allForFacets] = await Promise.all([
-      db
+    let filteredTotal: number | null = null;
+    if (page !== null && whereClause) {
+      const [{ total }] = await db
         .select({ total: count() })
         .from(inventoryItems)
         .leftJoin(suppliers, eq(inventoryItems.supplierId, suppliers.id))
-        .where(whereClause),
-      db
-        .select({
-          onHand: inventoryItems.onHand,
-          lowAt: inventoryItems.lowAt,
-          supplierId: inventoryItems.supplierId,
-        })
-        .from(inventoryItems),
-    ]);
+        .where(whereClause);
+      filteredTotal = total;
+    }
+
+    const allForFacets = await db
+      .select({
+        onHand: inventoryItems.onHand,
+        lowAt: inventoryItems.lowAt,
+        supplierId: inventoryItems.supplierId,
+      })
+      .from(inventoryItems);
 
     const { statusCounts, supplierCounts } = computeFacets(allForFacets);
     const baseQuery = buildBaseQuery();
@@ -121,6 +124,13 @@ const getCachedInventoryPage = unstable_cache(
       page !== null
         ? await baseQuery.limit(pageSize).offset((page - 1) * pageSize)
         : await baseQuery;
+
+    const total =
+      filteredTotal !== null
+        ? filteredTotal
+        : whereClause
+          ? rows.length
+          : allForFacets.length;
 
     return {
       items: rows.map((r) => r.item),
