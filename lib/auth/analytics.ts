@@ -24,38 +24,32 @@ export async function requireAnalyticsManager() {
   }
 
   const [user] = await db
-    .select({ id: users.id, roleId: users.roleId, isActive: users.isActive })
+    .select({
+      id: users.id,
+      roleId: users.roleId,
+      isActive: users.isActive,
+      roleName: userRoles.name,
+    })
     .from(users)
+    .leftJoin(userRoles, eq(users.roleId, userRoles.id))
     .where(eq(users.id, payload.id))
     .limit(1);
 
-  let roleName;
-  if (user) {
-    const [userRole] = await db
-      .select()
-      .from(userRoles)
-      .where(eq(userRoles.id, String(user.roleId)))
-      .limit(1);
-
-    if (!userRole) {
-      throw new AnalyticsAccessError(
-        403,
-        "User role not found. Please contact support.",
-      );
-    }
-
-    roleName = userRole?.name;
+  if (user && !user.roleName) {
+    throw new AnalyticsAccessError(
+      403,
+      "User role not found. Please contact support.",
+    );
   }
-  // console.log(userRole);
 
   if (!user?.isActive) {
     throw new AnalyticsAccessError(401, "Please sign in to view Analytics.");
   }
-  if (roleName !== "Manager" && roleName !== "Owner") {
+  if (user.roleName !== "Manager" && user.roleName !== "Owner") {
     throw new AnalyticsAccessError(
       403,
       "Only managers and owners can view Analytics.",
     );
   }
-  return user;
+  return { id: user.id, roleId: user.roleId, isActive: user.isActive };
 }

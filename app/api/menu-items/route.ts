@@ -43,11 +43,6 @@ const getCachedMenuPage = unstable_cache(
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const [[{ total }], [{ totalAll }]] = await Promise.all([
-      db.select({ total: count() }).from(menuItems).where(whereClause),
-      db.select({ totalAll: count() }).from(menuItems),
-    ]);
-
     const baseQuery = db
       .select()
       .from(menuItems)
@@ -58,6 +53,24 @@ const getCachedMenuPage = unstable_cache(
       page !== null
         ? await baseQuery.limit(pageSize).offset((page - 1) * pageSize)
         : await baseQuery;
+
+    let total = rows.length;
+    let totalAll = rows.length;
+    if (page !== null || whereClause) {
+      const [{ total: filteredTotal }] = await db
+        .select({ total: count() })
+        .from(menuItems)
+        .where(whereClause);
+      total = filteredTotal;
+      if (whereClause) {
+        const [{ totalAll: unfilteredTotal }] = await db
+          .select({ totalAll: count() })
+          .from(menuItems);
+        totalAll = unfilteredTotal;
+      } else {
+        totalAll = filteredTotal;
+      }
+    }
 
     // Single batched query instead of N+1 queries per menu item
     const ids = rows.map((m) => m.id);
