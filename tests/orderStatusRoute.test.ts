@@ -53,7 +53,7 @@ describe("Kitchen order status endpoint", () => {
     ["preparing", "pending"],
     ["ready", "preparing"],
     ["completed", "ready"],
-  ] as const)("saves %s only from %s", async (status, previous) => {
+  ] as ["preparing" | "ready" | "completed", "pending" | "preparing" | "ready"][])("saves %s only from %s", async (status, previous) => {
     returning.mockResolvedValue([{ id, status }]);
     const result = await update(status);
     expect(result.status).toBe(200);

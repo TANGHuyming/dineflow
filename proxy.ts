@@ -218,7 +218,7 @@ export async function proxy(request: NextRequest) {
     );
     if (
       matchingRoute &&
-      !matchingRoute.allowedRoles.includes(userRole.toLowerCase())
+      !matchingRoute.allowedRoles.includes(userRole.toLowerCase() as Role)
     ) {
       return finalize(NextResponse.redirect(new URL("/login", request.url)));
     }

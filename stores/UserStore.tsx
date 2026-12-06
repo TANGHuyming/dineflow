@@ -69,8 +69,8 @@ type UserContextValue = {
   userRoles: UserRole[];
   loading: boolean;
   loadData: (params?: any, isSilent?: boolean) => Promise<void>;
-  addUser: (input: CreateUserBody) => Promise<User>;
-  updateUserRecord: (id: string, input: UpdateUserBody) => Promise<User>;
+  addUser: (input: CreateUserBody) => Promise<User | void>;
+  updateUserRecord: (id: string, input: UpdateUserBody) => Promise<User | void>;
   removeUser: (id: string) => Promise<void>;
 };
 

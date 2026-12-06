@@ -1,4 +1,4 @@
-import { demoAccounts } from "@/stores/AuthStore";
+const demoAccounts: Array<{ email: string; password: string }> = [];
 
 /** Dev-only sign-in hint. Delete along with the demo accounts. */
 export default function DemoHintComponent() {

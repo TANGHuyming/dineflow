@@ -33,7 +33,11 @@ export async function seedInventory() {
     },
   ];
 
-  const seedInventoryItems = [
+  const seedInventoryItems: Array<
+    Omit<typeof inventoryItems.$inferInsert, "supplierId"> & {
+      supplierName: string;
+    }
+  > = [
     {
       name: "Arborio rice",
       unit: "lb",

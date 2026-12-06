@@ -50,7 +50,7 @@ function DashboardComponent() {
       {tables.map((t) => (
         <div key={t.id} data-testid={`table-${t.number}`}>
           {t.number} - {t.status}
-          <button onClick={() => setStatus(t.id, "occupied")}>Occupy</button>
+          <button onClick={() => setStatus(t.id!, "occupied")}>Occupy</button>
         </div>
       ))}
     </div>

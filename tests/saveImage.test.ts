@@ -40,7 +40,7 @@ describe("Menu API Route - Image Uploads", () => {
     // Mock db.select().from().where() for savedIngredients
     (db.select as jest.Mock).mockReturnValue({
       from: jest.fn().mockReturnValue({
-        where: jest.fn().mockResolvedValue([]),
+        where: jest.fn<any>().mockResolvedValue([]),
       }),
     });
   });
@@ -49,7 +49,7 @@ describe("Menu API Route - Image Uploads", () => {
     mockedSaveImage.mockResolvedValueOnce("/uploads/burger.png");
 
     const insertValuesMock = jest.fn().mockReturnValue({
-      returning: jest.fn().mockResolvedValue([
+      returning: jest.fn<any>().mockResolvedValue([
         {
           id: "m1",
           name: "Burger",
@@ -95,7 +95,7 @@ describe("Menu API Route - Image Uploads", () => {
   test("POST skips saveImage when no image file is provided", async () => {
     const insertValuesMock = jest.fn().mockReturnValue({
       returning: jest
-        .fn()
+        .fn<any>()
         .mockResolvedValue([
           { id: "m2", name: "Fries", price: 5, image: null },
         ]),
@@ -130,7 +130,7 @@ describe("Menu API Route - Image Uploads", () => {
     const setMock = jest.fn().mockReturnValue({
       where: jest.fn().mockReturnValue({
         returning: jest
-          .fn()
+          .fn<any>()
           .mockResolvedValue([
             { id: "m1", name: "Burger", image: "/uploads/updated.png" },
           ]),

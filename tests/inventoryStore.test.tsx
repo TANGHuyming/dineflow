@@ -218,6 +218,9 @@ describe("InventoryContext & Provider", () => {
       });
       expect(mockedSaveInventory).toHaveBeenCalledWith(input);
       expect(result.current.items).toEqual([savedItem]);
+      expect(result.current.allItems).toEqual([savedItem]);
+      expect(mockedGetInventory).toHaveBeenCalledTimes(1);
+      expect(mockedGetSuppliers).not.toHaveBeenCalled();
       expect(mockedCreateNotification).toHaveBeenCalledWith({
         type: "inventory_alert",
         message: "New inventory item added: Tomatoes",
@@ -235,6 +238,9 @@ describe("InventoryContext & Provider", () => {
         id: "i1",
       });
       expect(result.current.items).toEqual([updatedItem]);
+      expect(result.current.allItems).toEqual([updatedItem]);
+      expect(mockedGetInventory).toHaveBeenCalledTimes(2);
+      expect(mockedGetSuppliers).not.toHaveBeenCalled();
       expect(mockedCreateNotification).toHaveBeenCalledWith({
         type: "inventory_alert",
         message: "Inventory item updated: Tomatoes is now Low",
@@ -248,6 +254,9 @@ describe("InventoryContext & Provider", () => {
       });
       expect(mockedDeleteInventory).toHaveBeenCalledWith("i1");
       expect(result.current.items).toEqual([]);
+      expect(result.current.allItems).toEqual([]);
+      expect(mockedGetInventory).toHaveBeenCalledTimes(3);
+      expect(mockedGetSuppliers).not.toHaveBeenCalled();
     });
   });
 
@@ -270,6 +279,9 @@ describe("InventoryContext & Provider", () => {
         await result.current.addSupplier(input);
       });
       expect(result.current.suppliers).toEqual([savedSupplier]);
+      expect(result.current.allSuppliers).toEqual([savedSupplier]);
+      expect(mockedGetSuppliers).toHaveBeenCalledTimes(1);
+      expect(mockedGetInventory).not.toHaveBeenCalled();
 
       // Update
       mockedGetSuppliers.mockResolvedValue(mockSupResponse([updatedSupplier]));
@@ -281,6 +293,9 @@ describe("InventoryContext & Provider", () => {
         id: "s1",
       });
       expect(result.current.suppliers).toEqual([updatedSupplier]);
+      expect(result.current.allSuppliers).toEqual([updatedSupplier]);
+      expect(mockedGetSuppliers).toHaveBeenCalledTimes(2);
+      expect(mockedGetInventory).not.toHaveBeenCalled();
 
       // Remove
       mockedGetSuppliers.mockResolvedValue(mockSupResponse([]));
@@ -289,6 +304,9 @@ describe("InventoryContext & Provider", () => {
       });
       expect(mockedDeleteSupplier).toHaveBeenCalledWith("s1");
       expect(result.current.suppliers).toEqual([]);
+      expect(result.current.allSuppliers).toEqual([]);
+      expect(mockedGetSuppliers).toHaveBeenCalledTimes(3);
+      expect(mockedGetInventory).not.toHaveBeenCalled();
     });
   });
 

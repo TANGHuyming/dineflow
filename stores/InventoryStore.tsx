@@ -212,23 +212,12 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const refreshLookups = useCallback(async () => {
-    const [invAll, supAll] = await Promise.all([
-      getInventoryItemsApi(),
-      getSuppliersApi(),
-    ]);
-    setAllItems(invAll.items);
-    setAllSuppliers(supAll.suppliers);
-  }, []);
-
   const addItem = useCallback(
     async (input: ItemInput) => {
       try {
         const newItem = await saveInventoryItemApi(input);
-        await Promise.all([
-          loadItemsPage(lastItemsQuery.current),
-          refreshLookups(),
-        ]);
+        setAllItems((prev) => [...prev, newItem]);
+        await loadItemsPage(lastItemsQuery.current);
 
         const status = getStatus(newItem);
         if (status === "low" || status === "out") {
@@ -256,17 +245,17 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [loadItemsPage, refreshLookups],
+    [loadItemsPage],
   );
 
   const updateItem = useCallback(
     async (id: string, input: ItemInput) => {
       try {
         const updated = await updateInventoryItemApi({ ...input, id });
-        await Promise.all([
-          loadItemsPage(lastItemsQuery.current),
-          refreshLookups(),
-        ]);
+        setAllItems((prev) =>
+          prev.map((item) => (item.id === id ? updated : item)),
+        );
+        await loadItemsPage(lastItemsQuery.current);
 
         const status = getStatus(updated);
         if (status === "low" || status === "out") {
@@ -294,17 +283,15 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [loadItemsPage, refreshLookups],
+    [loadItemsPage],
   );
 
   const removeItem = useCallback(
     async (id: string) => {
       try {
         await deleteInventoryItemApi(id);
-        await Promise.all([
-          loadItemsPage(lastItemsQuery.current),
-          refreshLookups(),
-        ]);
+        setAllItems((prev) => prev.filter((item) => item.id !== id));
+        await loadItemsPage(lastItemsQuery.current);
 
         toast.success(`Item deleted successfully.`);
         return true;
@@ -317,17 +304,15 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [loadItemsPage, refreshLookups],
+    [loadItemsPage],
   );
 
   const addSupplier = useCallback(
     async (supplierData: Omit<Supplier, "id">) => {
       try {
-        await saveSupplierApi(supplierData);
-        await Promise.all([
-          loadSuppliersPage(lastSuppliersQuery.current),
-          refreshLookups(),
-        ]);
+        const saved = await saveSupplierApi(supplierData);
+        setAllSuppliers((prev) => [...prev, saved]);
+        await loadSuppliersPage(lastSuppliersQuery.current);
         toast.success(`Supplier ${supplierData.name} added successfully.`);
         return true;
       } catch (error) {
@@ -339,17 +324,17 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [loadSuppliersPage, refreshLookups],
+    [loadSuppliersPage],
   );
 
   const updateSupplier = useCallback(
     async (id: string, supplierData: Partial<Supplier>) => {
       try {
-        await saveSupplierApi({ ...supplierData, id });
-        await Promise.all([
-          loadSuppliersPage(lastSuppliersQuery.current),
-          refreshLookups(),
-        ]);
+        const updated = await saveSupplierApi({ ...supplierData, id });
+        setAllSuppliers((prev) =>
+          prev.map((s) => (s.id === id ? updated : s)),
+        );
+        await loadSuppliersPage(lastSuppliersQuery.current);
 
         toast.success(`Supplier updated successfully.`);
         return true;
@@ -362,17 +347,15 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [loadSuppliersPage, refreshLookups],
+    [loadSuppliersPage],
   );
 
   const removeSupplier = useCallback(
     async (id: string) => {
       try {
         await deleteSupplierApi(id);
-        await Promise.all([
-          loadSuppliersPage(lastSuppliersQuery.current),
-          refreshLookups(),
-        ]);
+        setAllSuppliers((prev) => prev.filter((s) => s.id !== id));
+        await loadSuppliersPage(lastSuppliersQuery.current);
 
         toast.success(`Supplier deleted successfully.`);
         return true;
@@ -385,7 +368,7 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [loadSuppliersPage, refreshLookups],
+    [loadSuppliersPage],
   );
 
   const addMenuItem = useCallback(

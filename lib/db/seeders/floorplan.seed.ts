@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 export async function seedFloorPlan() {
   console.log("🌱 Seeding floor tables...");
 
-  const initialTables = [
+  const initialTables: Array<typeof floorTables.$inferInsert> = [
     {
       number: 1,
       seats: 2,

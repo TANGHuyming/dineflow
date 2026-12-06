@@ -118,13 +118,7 @@ export default function HeaderComponent({
           )}
         </Button>
 
-        {user && (
-          <NotificationBellComponent
-            notifications={notifications}
-            onMarkRead={onMarkRead}
-            onMarkAllRead={onMarkAllRead}
-          />
-        )}
+        {user && <NotificationBellComponent />}
       </div>
     </header>
   );

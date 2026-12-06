@@ -161,7 +161,7 @@ describe("Inventory API Routes (/api/inventory-items)", () => {
         supplierId: "s1",
       };
 
-      const returningMock = jest.fn().mockResolvedValue([newItem]);
+      const returningMock = jest.fn<any>().mockResolvedValue([newItem]);
       const valuesMock = jest
         .fn()
         .mockReturnValue({ returning: returningMock });
@@ -199,7 +199,7 @@ describe("Inventory API Routes (/api/inventory-items)", () => {
         lowAt: 5,
       };
 
-      const returningMock = jest.fn().mockResolvedValue([updatedItem]);
+      const returningMock = jest.fn<any>().mockResolvedValue([updatedItem]);
       const whereMock = jest.fn().mockReturnValue({ returning: returningMock });
       const setMock = jest.fn().mockReturnValue({ where: whereMock });
       (db.update as jest.Mock).mockReturnValue({ set: setMock });
@@ -236,7 +236,7 @@ describe("Inventory API Routes (/api/inventory-items)", () => {
     });
 
     test("deletes inventory item by id and revalidates inventory cache tag", async () => {
-      const whereMock = jest.fn().mockResolvedValue(undefined);
+      const whereMock = jest.fn<any>().mockResolvedValue(undefined);
       (db.delete as jest.Mock).mockReturnValue({ where: whereMock });
 
       const req = createMockRequest(

@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { unstable_cache, revalidateTag } from "next/cache";
 import { db } from "@/lib/db/index";
-import { menuItems, menuInventoryItems } from "@/lib/db/schema";
+import { menuItems, menuInventoryItems, menuCategoryEnum } from "@/lib/db/schema";
+
+type MenuCategory = (typeof menuCategoryEnum.enumValues)[number];
+const VALID_CATEGORIES = new Set<string>(menuCategoryEnum.enumValues);
+function toMenuCategory(value: string): MenuCategory {
+  return VALID_CATEGORIES.has(value) ? (value as MenuCategory) : "Starters";
+}
 import { isAuthenticated } from "@/lib/auth/jwt";
 import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { saveImage } from "@/lib/save-image";
@@ -27,7 +33,12 @@ const getCachedMenuPage = unstable_cache(
     }
 
     if (categories && categories.length > 0) {
-      conditions.push(inArray(menuItems.category, categories));
+      const validCategories = categories.filter((c): c is MenuCategory =>
+        VALID_CATEGORIES.has(c),
+      );
+      if (validCategories.length > 0) {
+        conditions.push(inArray(menuItems.category, validCategories));
+      }
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -144,7 +155,7 @@ export async function POST(request: Request) {
     const name = String(body.name ?? "");
     const price = Number(body.price ?? 0);
     const desc = body.desc ? String(body.desc) : null;
-    const category = String(body.category ?? "Starters");
+    const category = toMenuCategory(String(body.category ?? "Starters"));
     const ingredients = parseIngredientsField(body.ingredients);
 
     let imageUrl: string | null = null;
@@ -218,7 +229,7 @@ export async function PUT(request: Request) {
     const name = String(body.name ?? "");
     const price = Number(body.price ?? 0);
     const desc = body.desc ? String(body.desc) : null;
-    const category = String(body.category ?? "Starters");
+    const category = toMenuCategory(String(body.category ?? "Starters"));
     const ingredients = parseIngredientsField(body.ingredients);
 
     let imageUrl: string | undefined;

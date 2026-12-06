@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     // 6. Update last login timestamp
     await db
       .update(users)
-      .set({ lastLoginAt: new Date().toISOString() })
+      .set({ lastLoginAt: new Date() })
       .where(eq(users.id, user.id));
 
     // Revalidate the user profile cache

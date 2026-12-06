@@ -5,7 +5,14 @@ import { eq } from "drizzle-orm";
 export async function seedMenuItems() {
   console.log("🌱 Seeding menu items...");
 
-  const seedMenuItems = [
+  const seedMenuItems: Array<
+    typeof menuItems.$inferInsert & {
+      ingredients?: Array<{
+        inventoryItemName: string;
+        quantityRequired: number;
+      }>;
+    }
+  > = [
     {
       name: "Charred shishito peppers",
       price: 900,

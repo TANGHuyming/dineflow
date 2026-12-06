@@ -158,7 +158,10 @@ export function FloorProvider({ children }: { children: ReactNode }) {
 
   const saveAllTables = useCallback(async () => {
     try {
-      await bulkUpdateFloorTablesApi(tables);
+      const persisted = tables.filter(
+        (t): t is FloorTable & { id: string } => Boolean(t.id),
+      );
+      await bulkUpdateFloorTablesApi(persisted);
       toast.success("All tables saved successfully!");
     } catch (error) {
       toast.error(

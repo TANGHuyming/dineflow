@@ -102,7 +102,7 @@ describe("FloorStore API & Action Logic", () => {
     const result = await deleteFloorTableApi("t1");
 
     expect(mockedDeleteTable).toHaveBeenCalledWith("t1");
-    expect(result.success).toBe(true);
+    expect((result as any).success).toBe(true);
   });
 
   test("bulk updates floor tables successfully", async () => {
@@ -115,6 +115,6 @@ describe("FloorStore API & Action Logic", () => {
     const result = await bulkUpdateFloorTablesApi(tablesList as any);
 
     expect(mockedBulkUpdate).toHaveBeenCalledWith(tablesList);
-    expect(result.success).toBe(true);
+    expect((result as any).success).toBe(true);
   });
 });

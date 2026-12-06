@@ -48,7 +48,7 @@ function buildRequest(
 describe("Proxy Security Features", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env.NODE_ENV = "test";
+    (process.env as Record<string, string | undefined>).NODE_ENV = "test";
   });
 
   afterAll(() => {
@@ -60,7 +60,7 @@ describe("Proxy Security Features", () => {
   // -----------------------------------------------------
   describe("Geo-Restriction", () => {
     test("blocks non-KH traffic in production with 403", async () => {
-      process.env.NODE_ENV = "production";
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
       const req = buildRequest("http://localhost:3000/dashboard", {
         headers: { "x-vercel-ip-country": "US" },
       });
@@ -71,7 +71,7 @@ describe("Proxy Security Features", () => {
     });
 
     test("allows KH traffic via x-vercel-ip-country or cf-ipcountry in production", async () => {
-      process.env.NODE_ENV = "production";
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
       const vercelReq = buildRequest("http://localhost:3000/login", {
         headers: { "x-vercel-ip-country": "KH" },
       });

@@ -78,7 +78,8 @@ export default function OrderView() {
   const searchActive = query.trim().length > 0;
 
   const displayedItems = useMemo(
-    () => (searchedItems !== null && searchActive ? searchedItems : allMenuItems),
+    () =>
+      searchedItems !== null && searchActive ? searchedItems : allMenuItems,
     [searchedItems, searchActive, allMenuItems],
   );
 
