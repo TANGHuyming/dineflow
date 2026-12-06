@@ -31,11 +31,55 @@ export const ROLE_HOME: Record<string, string> = {
   owner: "/",
 };
 
-const GUEST: AuthUser = {
-  id: "guest",
-  name: "Guest",
-  role: "guest",
-};
+const ROUTE_ROLES: { prefix: string; allowedRoles: Role[] }[] = [
+  { prefix: "/user-management", allowedRoles: ["owner"] },
+  { prefix: "/analytics", allowedRoles: ["manager", "owner"] },
+  { prefix: "/inventory", allowedRoles: ["manager", "owner"] },
+  { prefix: "/scheduling", allowedRoles: ["staff", "manager", "owner"] },
+];
+
+/**
+ * Resolves the safe post-login redirect path, honoring `?from=` only when it
+ * is a relative same-origin path that the signed-in role is allowed to access.
+ */
+export function resolvePostLoginPath(
+  role: string,
+  from?: string | null,
+): string {
+  const normalizedRole = role.toLowerCase() as Role;
+  const fallback = ROLE_HOME[normalizedRole] ?? "/";
+  if (!from) return fallback;
+
+  if (
+    !from.startsWith("/") ||
+    from.startsWith("//") ||
+    from.startsWith("/\\")
+  ) {
+    return fallback;
+  }
+
+  const pathname = from.split("?")[0].split("#")[0];
+  if (pathname === "/login" || pathname.startsWith("/api/")) {
+    return fallback;
+  }
+
+  if (
+    normalizedRole === "guest" &&
+    pathname !== "/order" &&
+    !pathname.startsWith("/order/")
+  ) {
+    return fallback;
+  }
+
+  const restricted = ROUTE_ROLES.find(
+    (r) => pathname === r.prefix || pathname.startsWith(r.prefix + "/"),
+  );
+  if (restricted && !restricted.allowedRoles.includes(normalizedRole)) {
+    return fallback;
+  }
+
+  return from;
+}
 
 /* ------------------------------------------------------------------ */
 /* Context                                                           */
@@ -142,7 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const continueAsGuest = () => setUser(GUEST);
+  const continueAsGuest = () => setUser(null);
 
   const logout = async () => {
     try {
