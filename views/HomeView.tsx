@@ -177,8 +177,8 @@ export default function HomeView() {
       </div>
 
       {/* Main grid */}
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem] ">
+        <div className="space-y-6 min-w-0">
           {/* Floor snapshot */}
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-3">
@@ -365,7 +365,7 @@ export default function HomeView() {
         </div>
 
         {/* Right column */}
-        <div className="space-y-6">
+        <div className="space-y-6 min-w-0">
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <div className="space-y-1">
