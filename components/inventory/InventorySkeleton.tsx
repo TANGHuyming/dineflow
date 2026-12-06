@@ -14,9 +14,7 @@ export default function InventorySkeleton() {
       {/* Tabs + dynamic add button */}
       <div className="flex flex-col items-end justify-between gap-3 lg:flex-row lg:items-center">
         <div className="grid w-full grid-cols-3 gap-1.5 rounded-lg bg-muted p-1 lg:w-3/4">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-full" />
-          ))}
+          <Skeleton className="h-10 w-full" />
         </div>
 
         <Skeleton className="h-8 w-24 shrink-0" />
@@ -79,7 +77,7 @@ export default function InventorySkeleton() {
       </div>
 
       {/* Pagination footer */}
-      <div className="flex items-center justify-between pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Skeleton className="h-4 w-36" />
         <div className="flex items-center gap-2">
           <Skeleton className="h-8 w-20" />

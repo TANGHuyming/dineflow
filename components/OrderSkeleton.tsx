@@ -6,10 +6,8 @@ export default function OrderSkeleton() {
     <div className="space-y-6" aria-busy="true" aria-label="Loading menu">
       {/* Top bar: category tabs + cart trigger */}
       <div className="flex flex-col items-end justify-between gap-3 lg:flex-row lg:items-center">
-        <div className="flex w-full gap-1.5 rounded-lg bg-muted p-1 lg:w-3/4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-24 shrink-0" />
-          ))}
+        <div className="flex w-full gap-1.5 rounded-lg p-1 lg:w-3/4">
+          <Skeleton className="h-10 w-full shrink-0" />
         </div>
 
         <Skeleton className="h-9 w-36 shrink-0" />

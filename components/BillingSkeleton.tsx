@@ -8,12 +8,12 @@ export default function BillingSkeleton() {
       className="min-h-[calc(100dvh-6rem)] space-y-6 rounded-xl bg-background p-4 text-foreground sm:p-6"
     >
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
           <Skeleton className="h-9 w-32" />
           <Skeleton className="h-9 w-28" />
         </div>
-        <Skeleton className="h-9 w-28" />
+        <Skeleton className="h-9 w-32" />
       </header>
 
       {/* Main grid */}
@@ -35,7 +35,7 @@ export default function BillingSkeleton() {
         </aside>
 
         {/* BillDetails panel */}
-        <div className="space-y-6 rounded-xl border bg-card p-6">
+        <div className="space-y-6 rounded-xl border bg-card p-6 min-w-0">
           <div className="flex items-start justify-between gap-4 border-b pb-4">
             <div className="space-y-2">
               <Skeleton className="h-6 w-28" />
