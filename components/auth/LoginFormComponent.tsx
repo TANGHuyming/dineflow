@@ -10,7 +10,11 @@ import PasswordInputComponent from "@/components/auth/PasswordInputComponent";
 import FieldComponent from "@/components/FieldComponent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ROLE_HOME, useAuth } from "@/stores/AuthStore";
+import {
+  ROLE_HOME,
+  resolvePostLoginPath,
+  useAuth,
+} from "@/stores/AuthStore";
 
 export default function LoginFormComponent() {
   const router = useRouter();
@@ -40,7 +44,8 @@ export default function LoginFormComponent() {
     setLoading(true);
     const result = await login({ email: value, password });
     if (result.ok) {
-      router.replace(ROLE_HOME[result.user.role.toLowerCase()] ?? "/");
+      const from = new URLSearchParams(window.location.search).get("from");
+      router.replace(resolvePostLoginPath(result.user.role, from));
       router.refresh();
       return; // keep the loading state while navigating
     }
