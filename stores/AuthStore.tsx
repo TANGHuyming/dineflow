@@ -23,12 +23,6 @@ export const ROLE_HOME: Record<string, string> = {
   owner: "/",
 };
 
-const GUEST: AuthUser = {
-  id: "guest",
-  name: "Guest",
-  role: "guest",
-};
-
 /* ------------------------------------------------------------------ */
 /* Context                                                           */
 /* ------------------------------------------------------------------ */
@@ -90,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const continueAsGuest = () => setUser(GUEST);
+  const continueAsGuest = () => setUser(null);
 
   const logout = async () => {
     try {

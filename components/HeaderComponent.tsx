@@ -35,15 +35,7 @@ function useNow() {
 const humanize = (s: string) =>
   s.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
-export default function HeaderComponent({
-  notifications,
-  onMarkRead,
-  onMarkAllRead,
-}: {
-  notifications?: any[];
-  onMarkRead?: (id: string) => void;
-  onMarkAllRead?: () => void;
-}) {
+export default function HeaderComponent() {
   const { user } = useAuth();
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
