@@ -55,6 +55,51 @@ const getCachedInventoryPage = unstable_cache(
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
+    const buildBaseQuery = () =>
+      db
+        .select({ item: inventoryItems })
+        .from(inventoryItems)
+        .leftJoin(suppliers, eq(inventoryItems.supplierId, suppliers.id))
+        .where(whereClause)
+        .orderBy(asc(inventoryItems.name));
+
+    const computeFacets = (
+      facetRows: Array<{
+        onHand: number;
+        lowAt: number;
+        supplierId: string | null;
+      }>,
+    ) => {
+      const statusCounts = { "at-par": 0, low: 0, out: 0 };
+      const supplierCounts: Record<string, number> = {};
+      for (const row of facetRows) {
+        if (row.onHand <= 0) statusCounts.out++;
+        else if (row.onHand <= row.lowAt) statusCounts.low++;
+        else statusCounts["at-par"]++;
+
+        if (row.supplierId) {
+          supplierCounts[row.supplierId] =
+            (supplierCounts[row.supplierId] ?? 0) + 1;
+        }
+      }
+      return { statusCounts, supplierCounts };
+    };
+
+    // Unpaginated, unfiltered requests (e.g., HomeView / lookup initialization)
+    // already fetch every row, so compute totals and facets in a single query.
+    if (page === null && !whereClause) {
+      const rows = await buildBaseQuery();
+      const items = rows.map((r) => r.item);
+      const { statusCounts, supplierCounts } = computeFacets(items);
+      return {
+        items,
+        total: items.length,
+        totalAll: items.length,
+        statusCounts,
+        supplierCounts,
+      };
+    }
+
     const [[{ total }], allForFacets] = await Promise.all([
       db
         .select({ total: count() })
@@ -70,26 +115,8 @@ const getCachedInventoryPage = unstable_cache(
         .from(inventoryItems),
     ]);
 
-    const statusCounts = { "at-par": 0, low: 0, out: 0 };
-    const supplierCounts: Record<string, number> = {};
-    for (const row of allForFacets) {
-      if (row.onHand <= 0) statusCounts.out++;
-      else if (row.onHand <= row.lowAt) statusCounts.low++;
-      else statusCounts["at-par"]++;
-
-      if (row.supplierId) {
-        supplierCounts[row.supplierId] =
-          (supplierCounts[row.supplierId] ?? 0) + 1;
-      }
-    }
-
-    const baseQuery = db
-      .select({ item: inventoryItems })
-      .from(inventoryItems)
-      .leftJoin(suppliers, eq(inventoryItems.supplierId, suppliers.id))
-      .where(whereClause)
-      .orderBy(asc(inventoryItems.name));
-
+    const { statusCounts, supplierCounts } = computeFacets(allForFacets);
+    const baseQuery = buildBaseQuery();
     const rows =
       page !== null
         ? await baseQuery.limit(pageSize).offset((page - 1) * pageSize)
@@ -148,6 +175,7 @@ export async function GET(request: Request) {
       { headers: { "Cache-Control": "no-store, max-age=0" } },
     );
   } catch (error) {
+    console.error("Inventory GET error:", error);
     return NextResponse.json(
       {
         success: false,
