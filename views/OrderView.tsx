@@ -1,16 +1,27 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 
 import { cn, money } from "@/lib/utils";
+import { searchOrderMenu } from "@/lib/api/orders";
+import type { MenuItem } from "@/types/Menu";
 
 import { useOrder } from "@/stores/OrderStore";
 import { useFloor } from "@/stores/FloorStore";
 import { useSearchParams } from "next/navigation";
 
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_ORDER_NOTE_LENGTH } from "@/types/Order";
 import OrderSkeleton from "@/components/OrderSkeleton";
-import { Minus, Plus, Grid, CreditCard, ShoppingBag } from "lucide-react";
+import {
+  Minus,
+  Plus,
+  Grid,
+  CreditCard,
+  ShoppingBag,
+  Search,
+  Loader2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,16 +57,49 @@ export default function OrderView() {
   } = useOrder();
   const { tables, loading: isFloorLoading, loadData: loadFloor } = useFloor();
 
-  const [category, setCategory] = useState<string>("");
+  const [category, setCategory] = useState<string>("all");
   const [table, setTable] = useState<number>(Number(tableNumber) || 1);
   const [viewMode, setViewMode] = useState<"table" | "card">("table");
   const [cartOpen, setCartOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [query, setQuery] = useState("");
+  const [searchedItems, setSearchedItems] = useState<MenuItem[] | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
   const loading = isOrderLoading || isFloorLoading;
 
-  // Default to the first available category once the menu is loaded
-  const activeCategory = category || categories[0];
+  const allMenuItems = useMemo(
+    () => categories.flatMap((c) => menu[c] ?? []),
+    [categories, menu],
+  );
+
+  const searchActive = query.trim().length > 0;
+
+  const displayedItems = useMemo(
+    () => (searchedItems !== null && searchActive ? searchedItems : allMenuItems),
+    [searchedItems, searchActive, allMenuItems],
+  );
+
+  const displayedMenu = useMemo(() => {
+    return displayedItems.reduce(
+      (acc, item) => {
+        const cat = item.category ?? "Starters";
+        if (!acc[cat]) acc[cat] = [];
+        acc[cat].push(item);
+        return acc;
+      },
+      {} as Record<string, MenuItem[]>,
+    );
+  }, [displayedItems]);
+
+  const activeCategory =
+    category === "all" || categories.includes(category) ? category : "all";
+
+  function clearSearch() {
+    setQuery("");
+  }
 
   const ticket = tickets[table] ?? {};
   const lines = Object.entries(ticket)
@@ -102,6 +146,42 @@ export default function OrderView() {
     loadFloor();
   }, [loadOrder, loadFloor]);
 
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setSearchedItems(null);
+      setIsSearching(false);
+      setSearchError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsSearching(true);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const items = await searchOrderMenu(trimmed, controller.signal);
+        if (!controller.signal.aborted) {
+          setSearchedItems(items);
+          setSearchError(null);
+          setIsSearching(false);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setSearchError(
+            err instanceof Error ? err.message : "Failed to search menu items",
+          );
+          setIsSearching(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
   if (loading) {
     return <OrderSkeleton />;
   }
@@ -115,7 +195,16 @@ export default function OrderView() {
       <h1 className="sr-only">Order entry</h1>
       {/* Top bar: category tabs + cart trigger */}
       <div className="flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3">
-        <TabsList className="h-auto w-full lg:w-3/4 justify-start rounded-lg bg-muted p-1">
+        <TabsList className="h-auto w-full flex-wrap sm:flex-nowrap lg:w-3/4 justify-start rounded-lg bg-muted p-1">
+          <TabsTrigger
+            value="all"
+            className="min-w-0 max-w-full cursor-pointer gap-2 px-3 py-1.5 text-sm"
+          >
+            <span className="truncate">All</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {displayedItems.length}
+            </span>
+          </TabsTrigger>
           {categories.map((c) => (
             <TabsTrigger
               key={c}
@@ -124,7 +213,7 @@ export default function OrderView() {
             >
               <span className="truncate">{c}</span>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {menu[c]?.length ?? 0}
+                {displayedMenu[c]?.length ?? 0}
               </span>
             </TabsTrigger>
           ))}
@@ -350,28 +439,124 @@ export default function OrderView() {
         </Sheet>
       </div>
 
-      {/* One tab panel per dynamic category */}
-      {categories.map((c) => (
-        <TabsContent key={c} value={c} className="mt-0">
-          {!menu[c] || menu[c].length === 0 ? (
-            <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              No {c.toLowerCase()} on the menu yet.
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {menu[c].map((item) => (
-                <MenuCardComponent
-                  money={money}
-                  key={item.id}
-                  item={item}
-                  qty={ticket[item.id] ?? 0}
-                  onChange={(delta) => changeQty(item.id, delta)}
-                />
-              ))}
-            </div>
+      {/* Search bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full max-w-xs">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search dishes, descriptions, or categories"
+            aria-label="Search dishes, descriptions, or categories"
+            className={cn("pl-9", isSearching && "pr-9")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {isSearching && (
+            <Loader2
+              aria-label="Searching menu"
+              className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+            />
           )}
-        </TabsContent>
-      ))}
+        </div>
+
+        {searchActive && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={clearSearch}
+            className="cursor-pointer"
+          >
+            Clear search
+          </Button>
+        )}
+      </div>
+
+      {searchError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {searchError}
+        </div>
+      )}
+
+      {/* All dishes panel */}
+      <TabsContent value="all" className="mt-0">
+        {displayedItems.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">
+                {searchActive
+                  ? "No dishes match your search"
+                  : "No dishes on the menu yet"}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {searchActive
+                  ? "Try a different keyword or clear the search."
+                  : "Dishes added in Inventory will appear here."}
+              </p>
+            </div>
+            {searchActive && (
+              <Button variant="outline" size="sm" onClick={clearSearch}>
+                Clear search
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {displayedItems.map((item) => (
+              <MenuCardComponent
+                money={money}
+                key={item.id}
+                item={item}
+                qty={ticket[item.id] ?? 0}
+                onChange={(delta) => changeQty(item.id, delta)}
+              />
+            ))}
+          </div>
+        )}
+      </TabsContent>
+
+      {/* One tab panel per dynamic category */}
+      {categories.map((c) => {
+        const categoryItems = displayedMenu[c] ?? [];
+        return (
+          <TabsContent key={c} value={c} className="mt-0">
+            {categoryItems.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">
+                    {searchActive
+                      ? "No dishes match your search"
+                      : `No ${c.toLowerCase()} on the menu yet`}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {searchActive
+                      ? "Try a different keyword or clear the search."
+                      : "Dishes added in Inventory will appear here."}
+                  </p>
+                </div>
+                {searchActive && (
+                  <Button variant="outline" size="sm" onClick={clearSearch}>
+                    Clear search
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {categoryItems.map((item) => (
+                  <MenuCardComponent
+                    money={money}
+                    key={item.id}
+                    item={item}
+                    qty={ticket[item.id] ?? 0}
+                    onChange={(delta) => changeQty(item.id, delta)}
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        );
+      })}
     </Tabs>
   );
 }

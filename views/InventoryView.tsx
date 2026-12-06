@@ -119,14 +119,17 @@ export default function InventoryView() {
 
   // Per-tab backend filter & pagination state
   const [itemsQuery, setItemsQuery] = useState("");
+  const [isItemsSearching, setIsItemsSearching] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [supplierFilter, setSupplierFilter] = useState<string[]>([]);
   const [itemsPage, setItemsPage] = useState(1);
 
   const [suppliersQuery, setSuppliersQuery] = useState("");
+  const [isSuppliersSearching, setIsSuppliersSearching] = useState(false);
   const [suppliersPage, setSuppliersPage] = useState(1);
 
   const [menuQuery, setMenuQuery] = useState("");
+  const [isMenuSearching, setIsMenuSearching] = useState(false);
   const [menuCategoryFilter, setMenuCategoryFilter] = useState<string[]>([]);
   const [menuPage, setMenuPage] = useState(1);
 
@@ -149,40 +152,64 @@ export default function InventoryView() {
   const debounce = useRef<NodeJS.Timeout | null>(null);
   // Debounced backend fetching per tab
   useEffect(() => {
+    let cancelled = false;
     if (debounce.current) clearTimeout(debounce.current);
-    debounce.current = setTimeout(() => {
-      void loadItemsPage({
-        page: itemsPage,
-        pageSize: PAGE_SIZE,
-        q: itemsQuery.trim() || undefined,
-        statuses: statusFilter,
-        supplierIds: supplierFilter,
-      });
+    debounce.current = setTimeout(async () => {
+      try {
+        await loadItemsPage({
+          page: itemsPage,
+          pageSize: PAGE_SIZE,
+          q: itemsQuery.trim() || undefined,
+          statuses: statusFilter,
+          supplierIds: supplierFilter,
+        });
+      } finally {
+        if (!cancelled) setIsItemsSearching(false);
+      }
     }, 300);
-    return () => clearTimeout(debounce.current ?? "");
+    return () => {
+      cancelled = true;
+      clearTimeout(debounce.current ?? "");
+    };
   }, [itemsPage, itemsQuery, statusFilter, supplierFilter, loadItemsPage]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadSuppliersPage({
-        page: suppliersPage,
-        pageSize: PAGE_SIZE,
-        q: suppliersQuery.trim() || undefined,
-      });
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        await loadSuppliersPage({
+          page: suppliersPage,
+          pageSize: PAGE_SIZE,
+          q: suppliersQuery.trim() || undefined,
+        });
+      } finally {
+        if (!cancelled) setIsSuppliersSearching(false);
+      }
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [suppliersPage, suppliersQuery, loadSuppliersPage]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadMenuPage({
-        page: menuPage,
-        pageSize: PAGE_SIZE,
-        q: menuQuery.trim() || undefined,
-        categories: menuCategoryFilter,
-      });
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        await loadMenuPage({
+          page: menuPage,
+          pageSize: PAGE_SIZE,
+          q: menuQuery.trim() || undefined,
+          categories: menuCategoryFilter,
+        });
+      } finally {
+        if (!cancelled) setIsMenuSearching(false);
+      }
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [menuPage, menuQuery, menuCategoryFilter, loadMenuPage]);
 
   // Inventory Dialog States
@@ -585,13 +612,20 @@ export default function InventoryView() {
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search ingredients or suppliers"
-                className="pl-9"
+                className={cn("pl-9", isItemsSearching && "pr-9")}
                 value={itemsQuery}
                 onChange={(e) => {
                   setItemsQuery(e.target.value);
                   setItemsPage(1);
+                  setIsItemsSearching(true);
                 }}
               />
+              {isItemsSearching && (
+                <Loader2
+                  aria-label="Searching items"
+                  className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+                />
+              )}
             </div>
 
             <FilterPopoverComponent
@@ -809,13 +843,20 @@ export default function InventoryView() {
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search suppliers by name, email, or phone"
-                className="pl-9"
+                className={cn("pl-9", isSuppliersSearching && "pr-9")}
                 value={suppliersQuery}
                 onChange={(e) => {
                   setSuppliersQuery(e.target.value);
                   setSuppliersPage(1);
+                  setIsSuppliersSearching(true);
                 }}
               />
+              {isSuppliersSearching && (
+                <Loader2
+                  aria-label="Searching suppliers"
+                  className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+                />
+              )}
             </div>
 
             {supplierFiltersActive && (
@@ -934,13 +975,20 @@ export default function InventoryView() {
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search dishes or categories"
-                className="pl-9"
+                className={cn("pl-9", isMenuSearching && "pr-9")}
                 value={menuQuery}
                 onChange={(e) => {
                   setMenuQuery(e.target.value);
                   setMenuPage(1);
+                  setIsMenuSearching(true);
                 }}
               />
+              {isMenuSearching && (
+                <Loader2
+                  aria-label="Searching menu catalog"
+                  className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+                />
+              )}
             </div>
 
             <FilterPopoverComponent

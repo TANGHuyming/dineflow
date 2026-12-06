@@ -48,7 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Search } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 
 export default function UserManagementView() {
   const {
@@ -262,6 +262,7 @@ export default function UserManagementView() {
   };
 
   const onFirstLoad = useRef(true);
+  const [isSearching, setIsSearching] = useState(false);
 
   // side effects
   useEffect(() => {
@@ -270,11 +271,19 @@ export default function UserManagementView() {
       return;
     }
 
-    const timer = setTimeout(() => {
-      loadData(params, true);
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        await loadData(params, true);
+      } finally {
+        if (!cancelled) setIsSearching(false);
+      }
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [params, loadData]);
 
   useEffect(() => {
@@ -336,13 +345,20 @@ export default function UserManagementView() {
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search users, email or location"
-                className="pl-9"
+                className={cn("pl-9", isSearching && "pr-9")}
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setPage(1);
+                  setIsSearching(true);
                 }}
               />
+              {isSearching && (
+                <Loader2
+                  aria-label="Searching users"
+                  className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+                />
+              )}
             </div>
 
             <FilterPopoverComponent

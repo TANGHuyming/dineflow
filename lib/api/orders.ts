@@ -33,6 +33,25 @@ export async function getMenuAndOrders(signal?: AbortSignal) {
   return mapApiMenuAndOrders(data);
 }
 
+export async function searchOrderMenu(
+  q?: string,
+  signal?: AbortSignal,
+): Promise<MenuItem[]> {
+  const sp = new URLSearchParams();
+  sp.set("menuOnly", "1");
+  if (q?.trim()) sp.set("q", q.trim());
+
+  const res = await fetch(`/api/orders?${sp.toString()}`, {
+    method: "GET",
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message ?? "Failed to search menu items");
+  }
+  return (data.menu ?? []).map(mapApiMenu);
+}
+
 export async function createOrder(input: CreateOrderInput) {
   const res = await fetch("/api/orders", {
     method: "POST",
