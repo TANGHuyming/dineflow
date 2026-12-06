@@ -13,7 +13,10 @@ import {
 import { asc, eq, desc, ilike, inArray, or, sql } from "drizzle-orm";
 import { getCancellationBlockReason } from "@/lib/db/order-cancellation";
 import { canReadKitchenNotes } from "@/lib/auth/orders";
-import { MAX_ORDER_NOTE_LENGTH, type OrderInventoryDeduction } from "@/types/Order";
+import {
+  MAX_ORDER_NOTE_LENGTH,
+  type OrderInventoryDeduction,
+} from "@/types/Order";
 import type { NotificationType } from "@/types/Notification";
 import { INVENTORY_CACHE_TAG } from "@/app/api/inventory-items/route";
 import { MENU_CACHE_TAG } from "@/app/api/menu-items/route";
@@ -46,8 +49,6 @@ const getCachedMenu = unstable_cache(
 
 const getCachedOrders = unstable_cache(
   async () => {
-    console.log("DB QUERY (CACHE MISS): orders");
-
     const allOrders = await db
       .select({ order: orders, paidOrderId: billPaymentOrders.orderId })
       .from(orders)
@@ -166,7 +167,9 @@ export async function POST(request: Request) {
       notes.length > MAX_ORDER_NOTE_LENGTH ||
       notes.includes("\0")
     ) {
-      throw new InvalidOrderError(`Enter a kitchen note of up to ${MAX_ORDER_NOTE_LENGTH} characters.`);
+      throw new InvalidOrderError(
+        `Enter a kitchen note of up to ${MAX_ORDER_NOTE_LENGTH} characters.`,
+      );
     }
     const items: { menuItemId: string; quantity: number }[] = body.items.map(
       (item: unknown) => {
