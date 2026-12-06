@@ -172,6 +172,42 @@ describe("Inventory API Routes (/api/inventory-items)", () => {
       expect(json.statusCounts).toEqual({ "at-par": 1, low: 0, out: 1 });
       expect(json.supplierCounts).toEqual({ s1: 2 });
     });
+
+    test("skips count query for unfiltered paginated requests", async () => {
+      const mockItems = [
+        {
+          id: "i1",
+          name: "Flour",
+          onHand: 10,
+          lowAt: 5,
+          unit: "kg",
+          supplierId: "s1",
+        },
+      ];
+      const facetRows = [
+        { onHand: 10, lowAt: 5, supplierId: "s1" },
+        { onHand: 0, lowAt: 5, supplierId: "s2" },
+      ];
+
+      const facetChain = createSelectChain(facetRows);
+      const pagedChain = createSelectChain(mockItems.map((item) => ({ item })));
+      (db.select as jest.Mock)
+        .mockReturnValueOnce(facetChain)
+        .mockReturnValueOnce(pagedChain);
+
+      const res = await GET(
+        createMockRequest(
+          "http://localhost/api/inventory-items?page=1&pageSize=10",
+        ),
+      );
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(db.select).toHaveBeenCalledTimes(2);
+      expect(json.items).toEqual(mockItems);
+      expect(json.total).toBe(2);
+      expect(json.totalAll).toBe(2);
+    });
     test("returns 500 when database query throws", async () => {
       (db.select as jest.Mock).mockImplementationOnce(() => {
         throw new Error("DB connection failed");

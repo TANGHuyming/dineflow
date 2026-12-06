@@ -24,10 +24,9 @@ function mockUserAndRole(
   role: { id: string; name: string } | null = null,
 ) {
   limitMock.mockReset();
-  limitMock.mockResolvedValueOnce(user ? [user] : []);
-  if (user) {
-    limitMock.mockResolvedValueOnce(role ? [role] : []);
-  }
+  limitMock.mockResolvedValueOnce(
+    user ? [{ ...user, roleName: role?.name ?? null }] : [],
+  );
 }
 
 beforeEach(() => {
@@ -37,7 +36,7 @@ beforeEach(() => {
     .mockResolvedValue({ get: () => ({ value: "token" }) } as never);
   jest.mocked(verifyToken).mockResolvedValue({ id: actorId, role: "Owner" });
   jest.mocked(db.select).mockReturnValue({
-    from: () => ({ where: () => ({ limit: limitMock }) }),
+    from: () => ({ leftJoin: () => ({ where: () => ({ limit: limitMock }) }) }),
   } as never);
 
   mockUserAndRole(
