@@ -11,7 +11,7 @@ export default function SchedulingSkeleton() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
           <Skeleton className="h-8 w-36" />
-          <Skeleton className="h-4 w-64" />
+          <Skeleton className="h-4 w-full" />
         </div>
         <div className="flex flex-wrap gap-2">
           <Skeleton className="h-9 w-24" />

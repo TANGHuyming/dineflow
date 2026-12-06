@@ -15,7 +15,7 @@ export default function ReservationsSkeleton() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Skeleton className="h-8 w-16 rounded-lg" />
           <Skeleton className="h-8 w-28" />
           <Skeleton className="h-8 w-36" />
